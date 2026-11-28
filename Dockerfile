@@ -27,7 +27,7 @@ RUN npx vite build
 ###############################################################################
 FROM node:20-slim AS production
 
-LABEL maintainer="Chris Agostino <info@npcworldwi.de>"
+LABEL maintainer="Chris Agostino <caug@enpisi.com>"
 LABEL description="Incognide web application"
 
 ENV DEBIAN_FRONTEND=noninteractive
