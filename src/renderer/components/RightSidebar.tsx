@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { MessageSquare, Bot, Search, X, ChevronLeft, ChevronRight, ChevronDown, Users, Zap, FileCode, Server, CircleDot, Circle, Settings2 } from 'lucide-react';
+import { MessageSquare, Bot, Search, X, ChevronLeft, ChevronRight, ChevronDown, Users, Zap, FileCode, Server, CircleDot, Circle, Settings2, Brain, Check, Lightbulb, Activity } from 'lucide-react';
 
 interface RightSidebarProps {
     collapsed: boolean;
@@ -192,22 +192,77 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
     const [npcsCollapsed, setNpcsCollapsed] = useState(() => {
         try { return localStorage.getItem('incognide_rs_npcsCollapsed') === 'true'; } catch { return false; }
     });
+    const [activityCollapsed, setActivityCollapsed] = useState(() => {
+        try {
+            const stored = localStorage.getItem('incognide_rs_activityCollapsed');
+            return stored === null ? false : stored !== 'false';
+        } catch { return false; }
+    });
+    const [activityEnabled, setActivityEnabled] = useState(false);
+    const [activitySuggestion, setActivitySuggestion] = useState<any>(null);
+    const [activityLoading, setActivityLoading] = useState(false);
+    const [activityError, setActivityError] = useState<string | null>(null);
+
     React.useEffect(() => { try { localStorage.setItem('incognide_rs_convosCollapsed', String(convosCollapsed)); } catch {} }, [convosCollapsed]);
     React.useEffect(() => { try { localStorage.setItem('incognide_rs_agentRunsCollapsed', String(agentRunsCollapsed)); } catch {} }, [agentRunsCollapsed]);
     React.useEffect(() => { try { localStorage.setItem('incognide_rs_npcsCollapsed', String(npcsCollapsed)); } catch {} }, [npcsCollapsed]);
+    React.useEffect(() => { try { localStorage.setItem('incognide_rs_activityCollapsed', String(activityCollapsed)); } catch {} }, [activityCollapsed]);
+
+    const loadActivitySuggestion = async () => {
+        if (!activityEnabled || activityCollapsed) return;
+        setActivityLoading(true);
+        setActivityError(null);
+        try {
+            const res = await (window as any).api?.getActivityPredictions?.();
+            const top = res?.predictions?.find((p: any) => p.type === 'suggestion');
+            setActivitySuggestion(top || null);
+            // A prediction with no suggestion is a failure worth showing, not an
+            // empty panel: otherwise the user cannot tell "nothing yet" from "it broke".
+            setActivityError(!top ? (res?.predictionError || 'No suggestion returned') : null);
+        } catch (err: any) {
+            console.error('RightSidebar activity suggestion failed:', err);
+            setActivityError(err?.message || 'prediction failed');
+            setActivitySuggestion(null);
+        }
+        setActivityLoading(false);
+    };
+
+    React.useEffect(() => {
+        (async () => {
+            try {
+                const settings = await (window as any).api?.loadGlobalSettings?.();
+                const enabled = settings?.global_settings?.is_activity_intelligence_enabled === true || settings?.global_settings?.INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED === 'true' || settings?.global_settings?.INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED === '1';
+                setActivityEnabled(enabled);
+            } catch {}
+        })();
+    }, []);
+
+    React.useEffect(() => {
+        loadActivitySuggestion();
+    }, [activityEnabled, activityCollapsed]);
+
+    // A prediction logged from another window (Manager, or the scheduled daemon
+    // job) makes the suggestion here stale. Refresh when that happens.
+    React.useEffect(() => {
+        if (!activityEnabled) return;
+        const unsubscribe = (window as any).api?.onActivityPredictionUpdated?.(() => {
+            if (!activityCollapsed) loadActivitySuggestion();
+        });
+        return () => unsubscribe?.();
+    }, [activityEnabled, activityCollapsed]);
 
     const [rightSectionOrder, setRightSectionOrder] = useState<string[]>(() => {
         try {
             const stored = localStorage.getItem('incognide_rightSectionOrder');
             if (stored) {
                 const parsed = JSON.parse(stored);
-                const required = ['conversations', 'agent-runs', 'personas'];
+                const required = ['conversations', 'agent-runs', 'personas', 'activity-intelligence'];
                 const filtered = parsed.filter((s: string) => required.includes(s));
                 for (const s of required) { if (!filtered.includes(s)) filtered.push(s); }
                 return filtered;
             }
         } catch {}
-        return ['conversations', 'agent-runs', 'personas'];
+        return ['conversations', 'agent-runs', 'personas', 'activity-intelligence'];
     });
     React.useEffect(() => { try { localStorage.setItem('incognide_rightSectionOrder', JSON.stringify(rightSectionOrder)); } catch {} }, [rightSectionOrder]);
     const [draggedRightSection, setDraggedRightSection] = useState<string | null>(null);
@@ -791,6 +846,114 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
                     </div>
                 </div>
             )}
+            </div>
+
+            <div data-section-id="activity-intelligence" data-activity-intelligence className="flex flex-col min-h-0 transition-all duration-150" style={{ order: rightSectionOrder.indexOf('activity-intelligence'), flex: activityCollapsed ? '0 0 auto' : 1, overflow: 'hidden' }}>
+              <SectionHeader
+                label="Activity"
+                color="teal"
+                collapsed={activityCollapsed}
+                onToggle={() => setActivityCollapsed(!activityCollapsed)}
+                draggable
+                onDragStart={handleRightSectionDragStart('activity-intelligence')}
+                onDragEnd={handleRightSectionDragEnd}
+                isDragging={draggedRightSection === 'activity-intelligence'}
+                isDropTarget={dropTargetRightSection === 'activity-intelligence' && draggedRightSection !== 'activity-intelligence'}
+                leftActions={
+                  <button
+                    onClick={() => loadActivitySuggestion()}
+                    disabled={activityLoading || !activityEnabled}
+                    className="flex items-center justify-center w-8 py-4 -my-4 hover:bg-teal-500/30 text-teal-300 disabled:opacity-40"
+                    title="Refresh suggestion"
+                  >
+                    <Zap size={14} className={activityLoading ? 'animate-spin' : ''} />
+                  </button>
+                }
+                actions={
+                  <button
+                    onClick={() => setActivityCollapsed(!activityCollapsed)}
+                    className="p-1 rounded theme-text-muted hover:theme-text-primary"
+                    title={activityEnabled ? 'Activity Intelligence on' : 'Activity Intelligence off'}
+                  >
+                    {activityEnabled ? <Brain size={14} className="text-teal-400" /> : <Brain size={14} />}
+                  </button>
+                }
+              />
+              {!activityCollapsed && activityEnabled && (
+                <div className="flex flex-col min-h-0 border-b theme-border" style={{ flex: 1, overflow: 'hidden' }}>
+                  <div className="flex-1 overflow-y-auto min-h-0 p-2">
+                    {activitySuggestion ? (
+                      <div className="theme-bg-tertiary border theme-border rounded p-2">
+                        <div className="flex items-center gap-1.5 theme-text-muted text-[9px] mb-1">
+                          <Lightbulb size={10} /> Next suggestion
+                        </div>
+                        <div className="text-[11px] font-medium theme-text-primary break-words">{activitySuggestion.title}</div>
+                        {activitySuggestion.description && (
+                          <div className="text-[10px] theme-text-muted mt-0.5">{activitySuggestion.description}</div>
+                        )}
+                        <button
+                          onClick={() => (window as any).api?.executeActivitySuggestion?.({
+                            action: activitySuggestion.predictedAction,
+                            target: activitySuggestion.target || null,
+                          })}
+                          className="mt-2 w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded text-[10px] bg-teal-600/20 text-teal-400 hover:bg-teal-600/30"
+                          title={activitySuggestion.targetDescription
+                            ? `Go to ${activitySuggestion.targetDescription}`
+                            : 'No specific target resolved'}
+                        >
+                          <Check size={10} />{' '}
+                          {`Accept${activitySuggestion.targetDescription ? ` \u00b7 ${activitySuggestion.targetDescription}` : ''}`}
+                        </button>
+                        {activitySuggestion.top3 && activitySuggestion.top3.length > 0 && (
+                          <div className="mt-2 space-y-0.5">
+                            <div className="text-[9px] uppercase theme-text-muted">Runner-ups</div>
+                            {activitySuggestion.top3.map((t: any, i: number) => (
+                              <button
+                                key={i}
+                                onClick={() => (window as any).api?.executeActivitySuggestion?.({
+                                  action: t.action,
+                                  target: t.target || null,
+                                })}
+                                className="w-full flex items-center justify-between gap-1 text-[10px] px-1.5 py-0.5 rounded hover:theme-bg-secondary"
+                                title={t.targetDescription || t.action || ''}
+                              >
+                                <span className="theme-text-primary truncate">
+                                  {t.action?.replace(/:/g, ' · ').replace(/_/g, ' ')}
+                                  {t.targetDescription && (
+                                    <span className="theme-text-muted"> → {t.targetDescription}</span>
+                                  )}
+                                </span>
+                                <span className="theme-text-muted flex-shrink-0">{(t.probability * 100).toFixed(0)}%</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : activityLoading ? (
+                      <div className="text-[11px] theme-text-muted text-center py-4">Loading…</div>
+                    ) : activityError ? (
+                      /waiting for new activity/i.test(activityError) ? (
+                        // Anti-repeat working as intended, not a failure.
+                        <div className="text-[10px] theme-text-muted bg-black/20 border theme-border rounded px-1.5 py-1 break-words">
+                          Nothing new to suggest yet.
+                        </div>
+                      ) : (
+                        <div className="text-[10px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded px-1.5 py-1 break-words">
+                          {activityError}
+                        </div>
+                      )
+                    ) : (
+                      <div className="text-[11px] theme-text-muted text-center py-4">No suggestion yet.</div>
+                    )}
+                    {!activityEnabled && (
+                      <div className="text-[11px] theme-text-muted text-center py-4">Activity Intelligence is off.</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {!activityCollapsed && !activityEnabled && (
+                <div className="px-2 py-4 text-[11px] theme-text-muted text-center italic">Activity Intelligence is off. Enable it in Manager → Activity.</div>
+              )}
             </div>
 
             </div>

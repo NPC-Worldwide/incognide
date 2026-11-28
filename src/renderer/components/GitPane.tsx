@@ -330,7 +330,7 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                     <h2 className="text-lg font-semibold theme-text-primary">Git</h2>
                     {gitStatus?.branch && <span className="text-sm theme-text-muted">({gitStatus.branch})</span>}
                 </div>
-                <button onClick={() => loadGitStatus()} className="p-2 theme-hover rounded-lg" title="Refresh">
+                <button onClick={() => loadGitStatus()} data-ai-element="git-refresh" className="p-2 theme-hover rounded-lg" title="Refresh">
                     <RefreshCw size={16} />
                 </button>
             </div>
@@ -339,6 +339,7 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                 {(['status', 'diff', 'branches', 'history'] as const).map(tab => (
                     <button
                         key={tab}
+                        data-ai-element={`git-tab:${tab}`}
                         onClick={() => handleTabClick(tab)}
                         className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
                             !showForest && activeTab === tab
@@ -389,7 +390,7 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                                                 </button>
                                             </div>
                                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 flex-shrink-0">
-                                                <button onClick={() => gitStageFile(file.path)} className="text-green-400 hover:text-green-300 px-1.5" title="Stage file">Stage</button>
+                                                <button onClick={() => gitStageFile(file.path)} data-ai-element="stage-file" className="text-green-400 hover:text-green-300 px-1.5" title="Stage file">Stage</button>
                                                 {file.isUntracked ? (
                                                     <button
                                                         onClick={() => { if (confirm(`Delete untracked file "${file.path}"? This cannot be undone.`)) api?.gitRmUntracked?.(currentPath, file.path).then(loadGitStatus); }}
@@ -399,7 +400,7 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                                                         <Trash2 size={12} /> Delete
                                                     </button>
                                                 ) : (
-                                                    <button onClick={() => { if (confirm(`Discard changes to ${file.path}?`)) gitDiscardFile(file.path); }} className="text-red-400 hover:text-red-300 px-1.5" title="Discard changes">Discard</button>
+                                                    <button onClick={() => { if (confirm(`Discard changes to ${file.path}?`)) gitDiscardFile(file.path); }} data-ai-element={`discard-file:${file.path}`} className="text-red-400 hover:text-red-300 px-1.5" title="Discard changes">Discard</button>
                                                 )}
                                             </div>
                                         </div>
@@ -431,7 +432,7 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                                                     {file.path}
                                                 </button>
                                             </div>
-                                            <button onClick={() => gitUnstageFile(file.path)} className="text-red-400 hover:text-red-300 px-2 opacity-0 group-hover:opacity-100 flex-shrink-0">Unstage</button>
+                                            <button onClick={() => gitUnstageFile(file.path)} data-ai-element="unstage-file" className="text-red-400 hover:text-red-300 px-2 opacity-0 group-hover:opacity-100 flex-shrink-0">Unstage</button>
                                         </div>
                                     ))}
                                 </div>
@@ -447,9 +448,9 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                                 className="w-full px-3 py-2 text-sm theme-bg-primary border theme-border rounded-lg resize-none h-20"
                             />
                             <div className="flex gap-2 mt-2">
-                                <button onClick={gitCommitChanges} disabled={!gitCommitMessage.trim() || (gitStatus.staged || []).length === 0} className="px-3 py-1.5 text-xs bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg">Commit</button>
-                                <button onClick={gitPushChanges} className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 rounded-lg">Push</button>
-                                <button onClick={gitPullChanges} className="px-3 py-1.5 text-xs bg-purple-600 hover:bg-purple-500 rounded-lg">Pull</button>
+                                <button onClick={gitCommitChanges} data-ai-element="commit" disabled={!gitCommitMessage.trim() || (gitStatus.staged || []).length === 0} className="px-3 py-1.5 text-xs bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg">Commit</button>
+                                <button onClick={gitPushChanges} data-ai-element="push" className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 rounded-lg">Push</button>
+                                <button onClick={gitPullChanges} data-ai-element="pull" className="px-3 py-1.5 text-xs bg-purple-600 hover:bg-purple-500 rounded-lg">Pull</button>
                             </div>
                         </div>
                     </div>
@@ -485,7 +486,7 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                             <div className="space-y-4">
                                 <div className="flex gap-2">
                                     <input type="text" placeholder="New branch name..." value={gitNewBranchName} onChange={(e) => setGitNewBranchName(e.target.value)} className="flex-1 px-3 py-2 text-sm theme-bg-secondary border theme-border rounded-lg" />
-                                    <button onClick={gitCreateBranch} disabled={!gitNewBranchName.trim()} className="px-4 py-2 text-sm bg-purple-600 hover:bg-purple-500 disabled:opacity-50 rounded-lg">Create</button>
+                                    <button onClick={gitCreateBranch} data-ai-element="create-branch" disabled={!gitNewBranchName.trim()} className="px-4 py-2 text-sm bg-purple-600 hover:bg-purple-500 disabled:opacity-50 rounded-lg">Create</button>
                                 </div>
 
                         <div className="flex gap-2">
@@ -677,9 +678,9 @@ const GitPane: React.FC<GitPaneProps> = ({ nodeId, currentPath, openFileDiffPane
                                             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 {idx > 0 && (
                                                     <>
-                                                        <button onClick={(e) => { e.stopPropagation(); handleCherryPick(commit.hash); }} disabled={gitLoading} className="px-1.5 py-0.5 text-[10px] bg-pink-600/80 hover:bg-pink-500 disabled:opacity-50 rounded text-white" title="Cherry-pick">Pick</button>
-                                                        <button onClick={(e) => { e.stopPropagation(); handleRevert(commit.hash); }} disabled={gitLoading} className="px-1.5 py-0.5 text-[10px] bg-amber-600/80 hover:bg-amber-500 disabled:opacity-50 rounded text-white" title="Revert">Revert</button>
-                                                        <button onClick={(e) => { e.stopPropagation(); setResetConfirm({ hash: commit.hash, mode: 'mixed' }); }} disabled={gitLoading} className="px-1.5 py-0.5 text-[10px] bg-red-600/80 hover:bg-red-500 disabled:opacity-50 rounded text-white" title="Reset">Reset</button>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleCherryPick(commit.hash); }} disabled={gitLoading} data-ai-element="cherry-pick" className="px-1.5 py-0.5 text-[10px] bg-pink-600/80 hover:bg-pink-500 disabled:opacity-50 rounded text-white" title="Cherry-pick">Pick</button>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleRevert(commit.hash); }} disabled={gitLoading} data-ai-element="revert-commit" className="px-1.5 py-0.5 text-[10px] bg-amber-600/80 hover:bg-amber-500 disabled:opacity-50 rounded text-white" title="Revert">Revert</button>
+                                                        <button onClick={(e) => { e.stopPropagation(); setResetConfirm({ hash: commit.hash, mode: 'mixed' }); }} disabled={gitLoading} data-ai-element="reset-commit" className="px-1.5 py-0.5 text-[10px] bg-red-600/80 hover:bg-red-500 disabled:opacity-50 rounded text-white" title="Reset">Reset</button>
                                                     </>
                                                 )}
                                             </div>

@@ -2351,6 +2351,7 @@ const WebBrowserViewer = memo(({
                         onMouseLeave={() => { if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current); }}
                         disabled={!canGoBack}
                         className={`p-1 rounded transition-colors ${canGoBack ? 'theme-hover text-blue-400 hover:bg-blue-500/10' : 'text-gray-500 opacity-40 cursor-not-allowed'}`}
+                        data-ai-element="browser-back"
                         title="Back (Alt+Left, right-click or long-press for history)"
                     ><ArrowLeft size={16} /></button>
                     <button
@@ -2361,6 +2362,7 @@ const WebBrowserViewer = memo(({
                         onMouseLeave={() => { if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current); }}
                         disabled={!canGoForward}
                         className={`p-1 rounded transition-colors ${canGoForward ? 'theme-hover text-blue-400 hover:bg-blue-500/10' : 'text-gray-500 opacity-40 cursor-not-allowed'}`}
+                        data-ai-element="browser-forward"
                         title="Forward (Alt+Right, right-click or long-press for history)"
                     ><ArrowRight size={16} /></button>
                     {navHistoryDropdown && (
@@ -2537,7 +2539,7 @@ const WebBrowserViewer = memo(({
                             </>
                         )}
                     </div>
-                    <button onClick={() => handleNewBrowserTab('', nodeId)} className="p-1 theme-hover rounded" title="New tab (Ctrl+T)"><Plus size={16} /></button>
+                    <button onClick={() => handleNewBrowserTab('', nodeId)} data-ai-element="browser-new-tab" className="p-1 theme-hover rounded" title="New tab (Ctrl+T)"><Plus size={16} /></button>
                 </div>
 
                 <div className="flex items-center gap-0.5 px-1 border-l theme-border">

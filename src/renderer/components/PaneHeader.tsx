@@ -146,6 +146,7 @@ export const PaneHeader = React.memo(({
                         onMouseDown={(e) => e.stopPropagation()}
                         className="p-1 theme-hover rounded-full"
                         title="Run Python script"
+                        data-ai-element="run-script"
                         style={{ flexShrink: 0 }}
                     >
                         <Play size={14} className="text-green-400" />
@@ -208,6 +209,7 @@ export const PaneHeader = React.memo(({
                     onMouseDown={(e) => e.stopPropagation()}
                     className={`p-1.5 theme-hover rounded flex-shrink-0 ${isZenMode ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400'}`}
                     title={isZenMode ? "Exit zen mode (Esc)" : "Enter zen mode"}
+                    data-ai-element={isZenMode ? "exit-zen" : "enter-zen"}
                 >
                     {isZenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                 </button>
@@ -225,6 +227,7 @@ export const PaneHeader = React.memo(({
                     onMouseDown={(e) => e.stopPropagation()}
                     className="p-1.5 theme-hover rounded flex-shrink-0 text-gray-400 hover:text-blue-400"
                     title="Show top bar"
+                    data-ai-element="show-top-bar"
                 >
                     <ChevronDown size={14} />
                 </button>
@@ -240,6 +243,7 @@ export const PaneHeader = React.memo(({
                         onMouseDown={(e) => e.stopPropagation()}
                         className="p-1.5 theme-hover rounded flex-shrink-0 text-blue-400 hover:text-blue-300"
                         title="Exit zen mode (Esc)"
+                        data-ai-element="exit-zen"
                     >
                         <Minimize2 size={14} />
                     </button>
@@ -249,6 +253,7 @@ export const PaneHeader = React.memo(({
                         onMouseDown={(e) => e.stopPropagation()}
                         className="p-1.5 theme-hover rounded flex-shrink-0 text-gray-400 hover:text-red-400"
                         title="Close pane"
+                        data-ai-element="close-pane"
                     >
                         <X size={14} />
                     </button>
