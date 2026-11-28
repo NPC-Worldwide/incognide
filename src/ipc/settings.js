@@ -2,13 +2,30 @@ const path = require('path');
 const fs = require('fs');
 const fsPromises = require('fs/promises');
 const os = require('os');
-const { dialog } = require('electron');
+const { dialog, BrowserWindow } = require('electron');
 const { spawn, execSync } = require('child_process');
 const fetch = require('node-fetch');
 const yaml = require('js-yaml');
 const { detectTeamSources } = require('./teamSources');
+const ActivityIntelligence = require('./activityIntelligence');
 
 let INCOGNIDE_HOME = process.env.INCOGNIDE_HOME || path.join(os.homedir(), '.incognide');
+
+// Populated as module-level helpers are defined; consumers read it after require().
+const settingsExports = {};
+
+/**
+ * Live pane maps, keyed by BrowserWindow id.
+ *
+ * Module scope rather than inside register(): window teardown happens in the
+ * main process and must be able to clear an entry no matter when it runs.
+ */
+const paneStore = new Map();
+
+function _dropPanesForWindow(windowId) {
+    try { paneStore.delete(windowId); } catch {}
+}
+settingsExports.dropOpenPanesForWindow = _dropPanesForWindow;
 
 /**
  * Expand a leading `~` to the user's home directory.
@@ -3256,6 +3273,10 @@ function register(ctx) {
     INCOGNIDE_PREDICTIVE_TEXT_PROVIDER: 'predictive_text_provider',
     INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED: 'is_activity_intelligence_enabled',
     INCOGNIDE_ACTIVITY_BASE_REPO: 'activity_base_repo_id',
+    INCOGNIDE_ACTIVITY_MODEL: 'activity_model',
+    INCOGNIDE_ACTIVITY_PROVIDER: 'activity_provider',
+    INCOGNIDE_ACTIVITY_API_KEY: 'activity_api_key',
+    INCOGNIDE_ACTIVITY_API_URL: 'activity_api_url',
     INCOGNIDE_KG_ENABLED: 'is_knowledge_graph_enabled',
     INCOGNIDE_KG_BASE_REPO: 'knowledge_graph_base_repo_id',
     BACKEND_PYTHON_PATH: 'backend_python_path',
@@ -3276,6 +3297,10 @@ function register(ctx) {
     predictive_text_provider: '',
     is_activity_intelligence_enabled: false,
     activity_base_repo_id: '',
+    activity_model: '',
+    activity_provider: '',
+    activity_api_key: '',
+    activity_api_url: '',
     is_knowledge_graph_enabled: false,
     knowledge_graph_base_repo_id: '',
     backend_python_path: '',
@@ -4166,6 +4191,21 @@ function register(ctx) {
     }
   });
 
+  ipcMain.handle('execute-activity-suggestion', async (event, suggestion) => {
+    try {
+      const { enabled } = await _readActivitySettings();
+      if (!enabled) return { success: false, error: 'Activity intelligence disabled' };
+      const senderWin = BrowserWindow.fromWebContents(event.sender);
+      if (senderWin && !senderWin.isDestroyed()) {
+        senderWin.webContents.send('execute-activity-suggestion', suggestion);
+      }
+      return { success: true };
+    } catch (err) {
+      console.error('[activity] execute suggestion failed:', err);
+      return { success: false, error: err.message };
+    }
+  });
+
   ipcMain.handle('track-activity', async (event, activity) => {
     try {
         await dbQuery(
@@ -4188,7 +4228,218 @@ function register(ctx) {
     }
   });
 
-  ipcMain.handle('get-activity-predictions', async (event) => {
+
+function _normalizeTs(ts) {
+    if (!ts) return ts;
+    const str = String(ts);
+    // SQL style 'YYYY-MM-DD HH:MM:SS' is parsed as LOCAL time by some engines and as
+    // UTC by others; force UTC so mixed sources land in the same buckets.
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(str)) {
+        return str.replace(' ', 'T') + 'Z';
+    }
+    return str;
+}
+
+function _activityCategory(activityType) {
+    const t = String(activityType || '').toLowerCase();
+    if (t.startsWith('pane_')) return 'navigation';
+    if (t.includes('browser') || t.includes('website') || t.includes('tab')) return 'web';
+    if (t.includes('keystroke') || t.includes('input') || t.includes('edit') || t.includes('save')) return 'editing';
+    if (t.includes('terminal') || t.includes('command') || t.includes('shell')) return 'terminal';
+    if (t.includes('chat') || t.includes('message') || t.includes('agent') || t.includes('jinx')) return 'agent';
+    if (t.includes('file')) return 'files';
+    if (t.includes('click') || t.includes('focus') || t.includes('shortcut')) return 'interaction';
+    return 'other';
+}
+
+function _activityLabel(activityType, data) {
+    if (!data) return activityType;
+    if (data.paneType) return `pane:${data.paneType}`;
+    if (data.command) return `cmd:${String(data.command).slice(0, 40)}`;
+    if (data.filePath) return String(data.filePath).split(/[\\/]/).pop();
+    if (data.url) { try { return new URL(data.url).hostname; } catch { return data.url; } }
+    if (data.label) return String(data.label).slice(0, 40);
+    return activityType;
+}
+
+  ipcMain.handle('get-decision-models', async (event, opts = {}) => {
+    try {
+        const params = new URLSearchParams();
+        if (opts?.ollamaApiUrl) params.set('ollama_api_url', opts.ollamaApiUrl);
+        const qs = params.toString();
+        const url = `${BACKEND_URL}/api/decision/models${qs ? `?${qs}` : ''}`;
+        const data = await callBackendApi(url);
+        if (!data || data.success === false) {
+            return { models: [], error: data?.error || 'backend unavailable' };
+        }
+        return {
+            models: Array.isArray(data.models) ? data.models : [],
+            count: data.count ?? 0,
+            providers: data.providers ?? [],
+            error: data.error || null,
+        };
+    } catch (err) {
+        console.error('[decision-models] backend call failed:', err);
+        return { models: [], error: err.message };
+    }
+  });
+
+  ipcMain.handle('get-prediction-logs', async (event, opts = {}) => {
+    try {
+        await _ensurePredictionLogTable();
+        const limit = Math.min(Math.max(1, Number(opts?.limit) || 50), 500);
+        const rows = await dbQuery(
+            `SELECT id, created_at, provider, model, status, predicted_action,
+                    confidence, top_k, latency_ms, error, trigger
+               FROM activity_prediction_log
+              ORDER BY id DESC
+              LIMIT ?`,
+            [limit]
+        );
+        return {
+            logs: (rows || []).map(r => ({
+                id: r.id,
+                createdAt: r.created_at,
+                provider: r.provider,
+                model: r.model,
+                status: r.status,
+                predictedAction: r.predicted_action,
+                confidence: r.confidence,
+                topK: (() => { try { return JSON.parse(r.top_k || '[]'); } catch { return []; } })(),
+                latencyMs: r.latency_ms,
+                error: r.error,
+                trigger: r.trigger,
+            })),
+        };
+    } catch (err) {
+        return { logs: [], error: err.message };
+    }
+  });
+
+  ipcMain.handle('predict-activity-now', async (event, opts = {}) => {
+    const windowId = opts?.windowId ?? _windowIdForSender(event.sender);
+    return await _predictWithDecisionModel('manual', opts?.openPanes || null, windowId, event.sender.id);
+  });
+
+  ipcMain.handle('get-activity-analytics', async (event, opts = {}) => {
+    try {
+        const {
+            sinceHours = 168,
+            categories = null,
+            source = 'all',
+            bucketMinutes = 60,
+        } = opts || {};
+
+        const sinceMs = Date.now() - Math.max(1, sinceHours) * 3600 * 1000;
+        const sinceIso = new Date(sinceMs).toISOString();
+        // activity_log stores ISO ('2026-11-27T06:26:17.336Z'); browser_history stores
+        // SQL-style ('2026-11-27 06:20:07'). Comparing either against a raw string of the
+        // other format silently drops rows, so build a bound in each table's own format.
+        const sinceSql = new Date(sinceMs).toISOString().replace('T', ' ').replace('Z', '');
+
+        const rows = [];
+
+        if (source === 'all' || source === 'app') {
+            const activityRows = await dbQuery(
+                `SELECT activity_type, activity_data, timestamp, npc
+                   FROM activity_log
+                  WHERE timestamp >= ?
+                  ORDER BY timestamp DESC
+                  LIMIT 50000`,
+                [sinceIso]
+            ).catch(() => []);
+            for (const r of activityRows) {
+                let d = {};
+                try { d = JSON.parse(r.activity_data || '{}'); } catch {}
+                rows.push({
+                    type: r.activity_type || 'unknown',
+                    category: _activityCategory(r.activity_type),
+                    data: d,
+                    timestamp: _normalizeTs(r.timestamp),
+                    label: _activityLabel(r.activity_type, d),
+                });
+            }
+        }
+
+        if (source === 'all' || source === 'web') {
+            const browserRows = await dbQuery(
+                `SELECT title, url, last_visited as timestamp, visit_count
+                   FROM browser_history
+                  WHERE last_visited >= ?
+                  ORDER BY last_visited DESC
+                  LIMIT 50000`,
+                [sinceSql]
+            ).catch(() => []);
+            for (const r of browserRows) {
+                let host = '';
+                try { host = new URL(r.url).hostname; } catch {}
+                rows.push({
+                    type: 'website_visit',
+                    category: 'web',
+                    data: { url: r.url, title: r.title, host },
+                    timestamp: _normalizeTs(r.timestamp),
+                    label: host || r.title || r.url,
+                    visitCount: r.visit_count || 1,
+                });
+            }
+        }
+
+        const catFilter = Array.isArray(categories) && categories.length > 0
+            ? new Set(categories)
+            : null;
+        const filtered = catFilter ? rows.filter(r => catFilter.has(r.category)) : rows;
+
+        // Category totals
+        const catTotals = {};
+        for (const r of filtered) {
+            catTotals[r.category] = (catTotals[r.category] || 0) + 1;
+        }
+
+        // Top labels within category
+        const labelTotals = {};
+        for (const r of filtered) {
+            const key = `${r.category}\u0000${r.label || r.type}`;
+            if (!labelTotals[key]) labelTotals[key] = { category: r.category, label: r.label || r.type, count: 0 };
+            labelTotals[key].count += (r.visitCount || 1);
+        }
+        const topLabels = Object.values(labelTotals)
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 15);
+
+        // Time buckets
+        const bucketMs = Math.max(1, bucketMinutes) * 60 * 1000;
+        const buckets = new Map();
+        for (const r of filtered) {
+            const ts = new Date(r.timestamp).getTime();
+            if (!Number.isFinite(ts)) continue;
+            const b = Math.floor(ts / bucketMs) * bucketMs;
+            if (!buckets.has(b)) buckets.set(b, {});
+            const slot = buckets.get(b);
+            slot[r.category] = (slot[r.category] || 0) + 1;
+        }
+        const points = Array.from(buckets.entries())
+            .sort((a, b) => a[0] - b[0])
+            .map(([ts, cats]) => ({ ts, ...cats }));
+
+        const allCategories = Array.from(new Set(rows.map(r => r.category))).sort();
+
+        return {
+            points,
+            categories: allCategories,
+            categoryTotals: catTotals,
+            topLabels,
+            total: filtered.length,
+            bucketMinutes,
+            rangeHours: sinceHours,
+            generatedAt: new Date().toISOString(),
+        };
+    } catch (err) {
+        console.error('[activity-analytics] failed:', err);
+        return { error: err.message, points: [], categories: [], categoryTotals: {}, topLabels: [], total: 0 };
+    }
+  });
+
+  ipcMain.handle('get-activity-predictions', async (event, opts = {}) => {
     try {
         // Only live tables feed "recent activity".
         //
@@ -4219,15 +4470,20 @@ function register(ctx) {
         }
         const peakHours = Object.entries(hourCounts).sort((a, b) => b[1] - a[1]).map(([h]) => parseInt(h));
 
-        let ssmPredictions = [];
+        let decisionPredictions = [];
+        let decisionError = null;
         try {
-            ssmPredictions = await _predictWithSSM();
-        } catch (ssmErr) {
-            console.error('SSM prediction failed:', ssmErr);
+            const windowId = opts?.windowId ?? _windowIdForSender(event.sender);
+            const outcome = await _predictWithDecisionModel('panel', opts?.openPanes || null, windowId, event.sender.id);
+            decisionPredictions = outcome.predictions || [];
+            decisionError = outcome.error || null;
+        } catch (err) {
+            console.error('[activity] prediction failed:', err);
+            decisionError = err.message;
         }
 
         const predictions = [
-            ...ssmPredictions,
+            ...decisionPredictions,
             ...topDomains.map(([domain, count]) => ({
                 type: 'pattern',
                 title: `Frequent site: ${domain}`,
@@ -4238,6 +4494,7 @@ function register(ctx) {
 
         return {
             predictions,
+            predictionError: decisionError,
             stats: {
                 totalActivities: recentActivities.length,
                 mostCommonPatterns: topDomains.map(([d, c]) => ({ pattern: [d], count: c, avgDuration: 0 })),
@@ -4251,6 +4508,20 @@ function register(ctx) {
     }
   });
 
+  /**
+   * Prediction log persistence.
+   *
+   * Every Decision Module invocation is recorded, success or failure, so the
+   * UI can show what ran, against which model, and why a prediction was empty.
+   * Without this a failed predict is indistinguishable from "no suggestion".
+   */
+  /**
+   * Extract the JSON object a predictor script printed.
+   *
+   * The Python scripts pretty-print with indent=2, so "take the last line" only
+   * ever yields "}". Parse the whole payload first, then fall back to scanning
+   * for the last balanced {...} block in case other output was interleaved.
+   */
   async function _readActivitySettings() {
       try {
           const rcPath = path.join(os.homedir(), '.incogniderc');
@@ -4269,62 +4540,264 @@ function register(ctx) {
               }
               settings[key] = val;
           }
+          const enabled = settings.INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED === 'true' || settings.INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED === '1';
           return {
-              enabled: settings.INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED === 'true' || settings.INCOGNIDE_ACTIVITY_INTELLIGENCE_ENABLED === '1',
+              enabled: enabled,
               base_repo_id: settings.INCOGNIDE_ACTIVITY_BASE_REPO || '',
+              provider: settings.INCOGNIDE_ACTIVITY_PROVIDER || 'ollama',
+              model: settings.INCOGNIDE_ACTIVITY_MODEL || 'tev1:0.8b',
+              api_key: settings.INCOGNIDE_ACTIVITY_API_KEY || '',
+              api_url: settings.INCOGNIDE_ACTIVITY_API_URL || 'http://127.0.0.1:11434',
           };
       } catch {
           return { enabled: false, base_repo_id: '' };
       }
   }
 
-  async function _predictWithSSM() {
-      const { enabled } = await _readActivitySettings();
-      if (!enabled) return [];
-
+  /** Labels of recently shown suggestions, newest first. */
+  async function _recentSuggestedLabels(limit = 12) {
       try {
-          const state = await dbQuery(`SELECT port FROM daemon_state WHERE id = 1`);
-          const daemonPort = state?.[0]?.port;
-          if (!daemonPort) {
-              console.error('[activity] Daemon not running, cannot predict');
-              return [];
-          }
-          const res = await fetch(`http://127.0.0.1:${daemonPort}/activity_intelligence/predict`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({}),
-              signal: AbortSignal.timeout(15000),
-          });
-          if (!res.ok) {
-              console.error('[activity] Daemon predict HTTP error:', res.status);
-              return [];
-          }
-          const result = await res.json();
-          if (result.status !== 'ok' || result.error) {
-              console.log('[activity] SSM predict returned error:', result.error || result.message);
-              return [];
-          }
-          const out = [];
-          if (result.predicted_action) {
-              out.push({
-                  type: 'suggestion',
-                  title: `Next: ${result.predicted_action.replace(/_/g, ' ')}`,
-                  description: 'SSM-based prediction from activity sequence',
-                  confidence: result.confidence || 0.5,
-                  predictedAction: result.predicted_action,
-                  top3: result.top_3 || []
-              });
-          }
-          return out;
-      } catch (err) {
-          console.error('[activity] SSM predict daemon error:', err.message);
+          await _ensurePredictionLogTable();
+          const rows = await dbQuery(
+              `SELECT predicted_action FROM activity_prediction_log
+                WHERE status = 'ok' AND predicted_action IS NOT NULL
+                ORDER BY id DESC LIMIT ?`,
+              [limit]
+          );
+          return (rows || []).map(r => r.predicted_action).filter(Boolean);
+      } catch {
           return [];
       }
+  }
+
+  /** Recent activity events, newest last, from the tables this app writes. */
+  async function _recentActivityEvents(limit = 200) {
+      const [browserRows, activityRows] = await Promise.all([
+          dbQuery(
+              `SELECT title, url, MAX(last_visited) as timestamp, 'website_visit' as type
+                 FROM browser_history GROUP BY url ORDER BY timestamp DESC LIMIT ?`,
+              [limit]
+          ).catch(() => []),
+          dbQuery(
+              `SELECT activity_type, activity_data, timestamp
+                 FROM activity_log ORDER BY timestamp DESC LIMIT ?`,
+              [limit]
+          ).catch(() => []),
+      ]);
+
+      const events = [];
+      for (const r of activityRows) {
+          let data = {};
+          try { data = JSON.parse(r.activity_data || '{}'); } catch {}
+          events.push({ type: r.activity_type, timestamp: r.timestamp, data });
+      }
+      for (const r of browserRows) {
+          events.push({
+              type: 'website_visit',
+              timestamp: r.timestamp,
+              data: { url: r.url, title: r.title },
+          });
+      }
+      events.sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
+      return events;
+  }
+
+  /**
+   * Ask for the next likely action.
+   *
+   * Everything Incognide-specific is resolved here, on the client side: the
+   * vocabulary comes from this app's activity tables and live pane layout, and
+   * the ranking happens against this window's state. The npcpy endpoint only
+   * receives a prompt and a list of choices and returns a distribution, so it
+   * stays a general-purpose decision call.
+   */
+  async function _predictWithDecisionModel(trigger = 'manual', openPanes = null, windowId = null, originSenderId = null) {
+      const started = Date.now();
+
+      const settings = await _readActivitySettings();
+      if (!settings.enabled) {
+          return { predictions: [], error: 'Activity Intelligence is disabled' };
+      }
+      if (!settings.model || !settings.provider) {
+          const msg = 'No decision model configured';
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: msg, latency_ms: Date.now() - started, trigger,
+          }, originSenderId);
+          return { predictions: [], error: msg };
+      }
+
+      if (!openPanes) openPanes = _openPanesForWindow(windowId);
+
+      let events = [];
+      let recentLabels = [];
+      try {
+          events = await _recentActivityEvents();
+          recentLabels = await _recentSuggestedLabels(12);
+      } catch (err) {
+          log(`[activity] could not read activity: ${err.message}`);
+      }
+
+      if (events.length < 2) {
+          const msg = 'Not enough activity history to predict.';
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: msg, latency_ms: Date.now() - started, trigger,
+          }, originSenderId);
+          return { predictions: [], error: msg };
+      }
+
+      // With a single possible action there is nothing to decide, and the
+      // decision API rejects a one-choice question outright.
+      const sole = ActivityIntelligence.soleCandidate(events, openPanes, recentLabels);
+      if (sole && sole.error) {
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: sole.error, latency_ms: Date.now() - started, trigger,
+          }, originSenderId);
+          return { predictions: [], error: sole.error };
+      }
+
+      const criteria = ActivityIntelligence.buildCriteria(events, openPanes);
+      if (!Object.keys(criteria).length) {
+          const msg = 'No actionable next step to suggest right now.';
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: msg, latency_ms: Date.now() - started, trigger,
+          }, originSenderId);
+          return { predictions: [], error: msg };
+      }
+
+      if (sole) {
+          const verb = String(sole.predictedAction || '').replace(/_/g, ' ');
+          const desc = sole.targetDescription || '';
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'ok', predicted_action: sole.predictedAction,
+              confidence: sole.confidence, top_k: sole.topK,
+              latency_ms: Date.now() - started, trigger,
+          }, originSenderId);
+          return {
+              predictions: [{
+                  type: 'suggestion',
+                  title: desc ? `${verb}: ${desc}` : verb,
+                  description: 'Only available action',
+                  confidence: sole.confidence,
+                  predictedAction: sole.predictedAction,
+                  target: sole.target,
+                  targetDescription: desc,
+                  top3: sole.topK,
+              }],
+              status: 'ok',
+              predicted_action: sole.predictedAction,
+              confidence: sole.confidence,
+              top_k: sole.topK,
+          };
+      }
+
+      log(`[activity] predict start: ${settings.provider}/${settings.model} (${Object.keys(criteria).length} choices)`);
+
+      let data;
+      try {
+          data = await callBackendApi(`${BACKEND_URL}/api/decision/choice`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                  state: ActivityIntelligence.buildState(events),
+                  instructions: ActivityIntelligence.INSTRUCTIONS,
+                  criteria,
+                  provider: settings.provider,
+                  model: settings.model,
+                  api_url: settings.api_url || undefined,
+                  api_key: settings.api_key || undefined,
+              }),
+          });
+      } catch (err) {
+          const msg = `Backend unreachable: ${err.message}`;
+          log(`[activity] ${msg}`);
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: msg, latency_ms: Date.now() - started, trigger,
+          }, originSenderId);
+          return { predictions: [], error: msg };
+      }
+
+      const duration = Date.now() - started;
+
+      if (!data || data.success === false || data.error) {
+          const msg = (data && data.error) || 'backend unavailable';
+          log(`[activity] predict failed: ${msg}`);
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: msg, latency_ms: duration, trigger,
+          }, originSenderId);
+          return { predictions: [], error: msg };
+      }
+
+      const probabilities = data.probabilities || {};
+      if (!Object.keys(probabilities).length) {
+          const msg = 'Decision model returned no choices';
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: msg, latency_ms: duration, trigger,
+          }, originSenderId);
+          return { predictions: [], error: msg };
+      }
+
+      const ranked = ActivityIntelligence.rankChoice(
+          probabilities, events, openPanes, recentLabels
+      );
+
+      if (ranked.error) {
+          log(`[activity] no suggestion: ${ranked.error}`);
+          await _logPrediction({
+              provider: settings.provider, model: settings.model,
+              status: 'error', error: ranked.error, latency_ms: duration, trigger,
+          }, originSenderId);
+          return { predictions: [], error: ranked.error };
+      }
+
+      const verb = String(ranked.predictedAction || '').replace(/_/g, ' ');
+      const targetDesc = ranked.targetDescription || '';
+      const prediction = {
+          type: 'suggestion',
+          title: targetDesc ? `${verb}: ${targetDesc}` : verb,
+          description: targetDesc
+              ? 'Decision model prediction from activity sequence'
+              : 'Decision model prediction',
+          confidence: ranked.confidence || 0,
+          predictedAction: ranked.predictedAction,
+          target: ranked.target || null,
+          targetDescription: targetDesc,
+          top3: ranked.topK || [],
+      };
+
+      log(`[activity] predict ok: ${ranked.predictedAction} (${((ranked.confidence || 0) * 100).toFixed(0)}%)`);
+      await _logPrediction({
+          provider: settings.provider,
+          model: settings.model,
+          status: 'ok',
+          predicted_action: ranked.predictedAction,
+          confidence: ranked.confidence,
+          top_k: ranked.topK,
+          latency_ms: duration,
+          trigger,
+      }, originSenderId);
+
+      return {
+          predictions: [prediction],
+          status: 'ok',
+          predicted_action: ranked.predictedAction,
+          confidence: ranked.confidence,
+          top_k: ranked.topK,
+      };
   }
 
   ipcMain.handle('train-activity-model', async (event, { mode = 'full' } = {}) => {
       const { enabled } = await _readActivitySettings();
       if (!enabled) return { success: false, error: 'Activity intelligence is disabled in settings' };
+      // LLM-based Decision Module does not require offline training.
+      return { success: true, note: 'LLM Decision Module predicts on-demand; no training required.' };
 
       try {
           const state = await dbQuery(`SELECT port FROM daemon_state WHERE id = 1`);
@@ -5129,5 +5602,5 @@ function register(ctx) {
   });
 }
 
-const settingsExports = { register, readPythonEnvConfig, resolvePythonPath };
+Object.assign(settingsExports, { register, readPythonEnvConfig, resolvePythonPath });
 module.exports = settingsExports;

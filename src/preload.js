@@ -437,6 +437,11 @@ readPdfText: (filePath) =>
         ipcRenderer.on('execute-studio-action', handler);
         return () => ipcRenderer.removeListener('execute-studio-action', handler);
     },
+    onExecuteActivitySuggestion: (callback) => {
+        const handler = (_, data) => callback(data);
+        ipcRenderer.on('execute-activity-suggestion', handler);
+        return () => ipcRenderer.removeListener('execute-activity-suggestion', handler);
+    },
 
     onBrowserLoaded: (callback) => {
         const handler = (_, data) => callback(data);
@@ -468,6 +473,11 @@ readPdfText: (filePath) =>
     browserSaveLink: (url, suggestedFilename, currentPath) => ipcRenderer.invoke('browser-save-link', { url, suggestedFilename, currentPath }),
     browserOpenExternal: (url) => ipcRenderer.invoke('browser-open-external', { url }),
     setWorkspacePath: (workspacePath) => ipcRenderer.send('set-workspace-path', workspacePath),
+    onWorkspacePathChanged: (cb) => {
+        const handler = (_e, workspacePath) => cb(workspacePath);
+        ipcRenderer.on('workspace-path-changed', handler);
+        return () => ipcRenderer.removeListener('workspace-path-changed', handler);
+    },
 
     onBrowserDownloadRequested: (callback) => {
         const handler = (_, data) => callback(data);
@@ -784,8 +794,19 @@ onTerminalClosed: (callback) => {
     downloadHfFile: (params) => ipcRenderer.invoke('download-hf-file', params),
 
     trackActivity: (activity) => ipcRenderer.invoke('track-activity', activity),
-    getActivityPredictions: () => ipcRenderer.invoke('get-activity-predictions'),
+    getActivityAnalytics: (opts) => ipcRenderer.invoke('get-activity-analytics', opts),
+    getDecisionModels: (opts) => ipcRenderer.invoke('get-decision-models', opts),
+    getPredictionLogs: (opts) => ipcRenderer.invoke('get-prediction-logs', opts),
+    predictActivityNow: (opts) => ipcRenderer.invoke('predict-activity-now', opts),
+    getActivityPredictions: (args) => ipcRenderer.invoke('get-activity-predictions', args),
     trainActivityModel: () => ipcRenderer.invoke('train-activity-model'),
+    executeActivitySuggestion: (suggestion) => ipcRenderer.invoke('execute-activity-suggestion', suggestion),
+    reportOpenPanes: (panes) => ipcRenderer.send('activity-open-panes', panes),
+    onActivityPredictionUpdated: (callback) => {
+        const handler = (_e, payload) => callback(payload);
+        ipcRenderer.on('activity-prediction-updated', handler);
+        return () => ipcRenderer.removeListener('activity-prediction-updated', handler);
+    },
 
     passwordSave: (params) => ipcRenderer.invoke('password-save', params),
     passwordGetForSite: (site) => ipcRenderer.invoke('password-get-for-site', { site }),

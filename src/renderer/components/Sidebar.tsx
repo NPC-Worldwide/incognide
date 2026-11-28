@@ -5105,6 +5105,7 @@ onDragStart={(e) => {
                                         >
                                             <button
                                                 onClick={() => handleFileClick(`${currentPath}/${file.path}`)}
+                                                data-ai-element={`open-file:${file.path}`}
                                                 className="text-gray-400 truncate flex-1 text-left hover:underline"
                                             >
                                                 {getFileName(file.path)}
@@ -5800,7 +5801,7 @@ return (
         {!sidebarCollapsed && (
         <div className="border-t theme-border">
             <div className="grid grid-cols-1 divide-x theme-border" style={{ height: bottomBarHeight }}>
-                <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="flex items-center justify-center hover:bg-teal-500/20 transition-all p-3" title="Collapse sidebar"><ChevronLeft size={18} className="text-gray-600 dark:text-gray-400" /></button>
+                <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} data-ai-element="toggle-sidebar" className="flex items-center justify-center hover:bg-teal-500/20 transition-all p-3" title="Collapse sidebar"><ChevronLeft size={18} className="text-gray-600 dark:text-gray-400" /></button>
             </div>
         </div>
         )}

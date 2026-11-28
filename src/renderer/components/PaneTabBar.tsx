@@ -339,6 +339,7 @@ export const PaneTabBar: React.FC<PaneTabBarProps> = ({
                 <button
                     onClick={onTabAdd}
                     className="p-1 rounded hover:bg-gray-700/50 text-gray-500 hover:text-gray-300 transition-colors flex-shrink-0"
+                    data-ai-element="new-tab"
                     title="New tab"
                 >
                     <Plus size={14} />

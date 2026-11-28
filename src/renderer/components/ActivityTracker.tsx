@@ -51,6 +51,8 @@ export interface ActivityPrediction {
         action: () => void;
     }>;
     relatedActivities?: string[];
+    predictedAction?: string;
+    top3?: Array<{ action: string; probability: number }>;
 }
 
 export interface ActivityStats {

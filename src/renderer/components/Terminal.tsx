@@ -817,15 +817,32 @@ const TerminalView = ({ nodeId, contentDataRef, currentPath, activeContentPaneId
             if (isSessionReady.current && !isEffectCancelled) {
                 const detail = terminalId || `terminal-${nodeId}`;
                 const sessionId = ksSessionId;
-                for (const ch of input) {
+                // Reconstruct the line the shell actually ran.
+                //
+                // Naively appending every printable character recorded the raw
+                // key stream instead of the command: arrow keys left "[A" behind,
+                // backspace (\x7f) removed nothing so deletions survived, and
+                // escape sequences leaked through. A small line editor keeps the
+                // buffer faithful to what the user sees.
+                for (let i = 0; i < input.length; i++) {
+                    const ch = input[i];
                     const code = ch.charCodeAt(0);
-                    const isPrintable = code >= 32 || ch === '\n' || ch === '\r';
-                    const isControl = code < 32 && ch !== '\n' && ch !== '\r';
-                    const isEscape = ch === '\x1b' || ch === '\u001b';
-                    if (isPrintable && !isEscape && !isControl) {
-                        terminalTextRef.current += ch;
-                        commandBufferRef.current += ch;
+
+                    if (ch === '\x1b') {
+                        // Skip a CSI/SS3 sequence: ESC [ ... final-byte.
+                        const next = input[i + 1];
+                        if (next === '[' || next === 'O') {
+                            let j = i + 2;
+                            while (j < input.length) {
+                                const c = input.charCodeAt(j);
+                                if (c >= 0x40 && c <= 0x7e) break;
+                                j++;
+                            }
+                            i = j;
+                        }
+                        continue;
                     }
+
                     if (ch === '\r' || ch === '\n') {
                         const command = commandBufferRef.current.trim();
                         if (command) {
@@ -840,6 +857,30 @@ const TerminalView = ({ nodeId, contentDataRef, currentPath, activeContentPaneId
                             appendKeystrokes('terminal', detail, terminalTextRef.current);
                             terminalTextRef.current = '';
                         }
+                        continue;
+                    }
+
+                    if (ch === '\x7f' || ch === '\b') {
+                        // Backspace: drop the last character, as the shell does.
+                        commandBufferRef.current = commandBufferRef.current.slice(0, -1);
+                        continue;
+                    }
+
+                    if (ch === '\x03' || ch === '\x15') {
+                        // Ctrl-C / Ctrl-U abort the line.
+                        commandBufferRef.current = '';
+                        continue;
+                    }
+
+                    if (ch === '\x17') {
+                        // Ctrl-W: delete the previous word.
+                        commandBufferRef.current = commandBufferRef.current.replace(/\s*\S+\s*$/, '');
+                        continue;
+                    }
+
+                    if (code >= 32) {
+                        terminalTextRef.current += ch;
+                        commandBufferRef.current += ch;
                     }
                 }
                 writeToSession(input);

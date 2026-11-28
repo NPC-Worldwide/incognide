@@ -150,6 +150,15 @@ const MenuDropdowns: React.FC = () => {
 const TitleBar: React.FC = () => {
   const [isMaximized, setIsMaximized] = useState(false);
   const [isMac, setIsMac] = useState(false);
+  const [workspacePath, setWorkspacePath] = useState(() => {
+    try {
+      return sessionStorage.getItem('incognideLastPath')
+        || localStorage.getItem('incognideLastPath')
+        || '';
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
     setIsMac(navigator.platform.startsWith('Mac'));
@@ -162,8 +171,13 @@ const TitleBar: React.FC = () => {
       setIsMaximized(state.isMaximized);
     });
 
+    const unsubscribeWorkspace = (window as any).api?.onWorkspacePathChanged?.((p: string) => {
+      setWorkspacePath(p || '');
+    });
+
     return () => {
       unsubscribe?.();
+      unsubscribeWorkspace?.();
     };
   }, []);
 
@@ -197,11 +211,22 @@ const TitleBar: React.FC = () => {
   if (isMac) {
     return (
       <div
-        className="h-8 flex-shrink-0 flex items-center select-none pl-20 theme-bg-secondary border-b theme-border"
+        className="h-8 flex-shrink-0 flex items-center select-none pl-20 theme-bg-secondary border-b theme-border relative"
         style={{ WebkitAppRegion: 'drag' }}
       >
         <div className="px-2">
           <MenuDropdowns />
+        </div>
+        <div className="absolute left-1/2 -translate-x-1/2 max-w-[40vw] flex items-center">
+          {workspacePath && (
+            <span
+              className="text-[10px] theme-text-muted truncate"
+              title={workspacePath}
+              style={{ WebkitAppRegion: 'no-drag' }}
+            >
+              {workspacePath}
+            </span>
+          )}
         </div>
         <div className="flex-1" />
         <div className="px-1 flex items-center">
@@ -213,11 +238,22 @@ const TitleBar: React.FC = () => {
 
   return (
     <div
-      className="h-9 flex-shrink-0 flex items-center justify-between theme-bg-secondary border-b theme-border select-none"
+      className="h-9 flex-shrink-0 flex items-center justify-between theme-bg-secondary border-b theme-border select-none relative"
       style={{ WebkitAppRegion: 'drag' }}
     >
       <div className="px-2">
         <MenuDropdowns />
+      </div>
+
+      <div className="absolute left-1/2 -translate-x-1/2 max-w-[40vw] flex items-center">
+        {workspacePath && (
+          <span
+            className="text-[10px] theme-text-muted truncate"
+            title={workspacePath}
+          >
+            {workspacePath}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center" style={{ WebkitAppRegion: 'no-drag' }}>

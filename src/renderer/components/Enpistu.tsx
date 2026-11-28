@@ -268,6 +268,134 @@ const DEFAULT_QUICK_SHORTCUTS: Record<string, string> = {
     quickAction4: 'Ctrl+Alt+R',
 };
 
+// ---------------------------------------------------------------------------
+// Activity Intelligence: element identity
+//
+// A click with no destination is useless as a next-action prediction, and only
+// a small fraction of controls declare `data-ai-element`. Ids are therefore
+// derived: declared attribute, then aria-label/title, then visible text, then
+// the Lucide icon name qualified by its section, then a positional path.
+//
+// Capture and execution must agree on these keys, so both call these.
+// ---------------------------------------------------------------------------
+
+    /**
+     * Stable identifier for a clickable element.
+     *
+     * A "click" on its own names no destination, so it is useless as a
+     * next-action prediction. Only ~8% of controls declare an explicit
+     * `data-ai-element`, so hand-tagging everything would rot; instead ids are
+     * derived structurally:
+     *
+     *   1. `data-ai-element`, when a control declares one.
+     *   2. title / aria-label, which describe intent and survive reflows.
+     *   3. a path of tag names + sibling index from the nearest landmark
+     *      (pane, section, dialog), so unlabelled icons still get a stable
+     *      id that does not depend on display text.
+     */
+    const slugify = (v: string) => v.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9._:/-]/g, '').slice(0, 48);
+
+    /**
+     * Icon identity: Lucide renders <svg class="lucide lucide-play">, so the
+     * icon name is a stable semantic label that survives reordering. Without
+     * it an icon button could only be identified by its position, and a
+     * prediction would silently start pointing at a different control after
+     * any layout change.
+     */
+    const iconName = (el: HTMLElement): string | null => {
+        const svg = el.querySelector('svg');
+        if (!svg) return null;
+        const cls = svg.getAttribute('class') || '';
+        const m = cls.match(/lucide-([a-z0-9-]+)/i);
+        if (m) return m[1];
+        return null;
+    };
+
+    /**
+     * Nearest human-readable container label above an element: a section
+     * heading, a tab, or an aria-labelled region. Gives icon-only controls a
+     * context instead of a bare icon name.
+     */
+    const nearestLabel = (el: HTMLElement): string | null => {
+        // Stop at the landmark boundary: walking past it would let one pane's
+        // heading become another pane's context ("notebook/unstaged/...").
+        const boundary = el.closest('[data-pane-id], [data-section-id], [data-section], [role="dialog"]');
+        let node: HTMLElement | null = el.parentElement;
+        let hops = 0;
+        while (node && hops < 6) {
+            const heading = node.querySelector('h1, h2, h3, h4, [data-section-title]');
+            if (heading && heading.textContent) {
+                const t = heading.textContent.trim().replace(/\s+/g, ' ');
+                if (t && t.length <= 32) return slugify(t);
+            }
+            const labelled = node.getAttribute('aria-label');
+            if (labelled) return slugify(labelled);
+            if (node === boundary) break;
+            node = node.parentElement;
+            hops++;
+        }
+        return null;
+    };
+
+    const deriveElementKey = (el: HTMLElement): string | null => {
+        const declared = el.getAttribute('data-ai-element');
+        if (declared) return declared;
+
+        const aria = el.getAttribute('aria-label');
+        if (aria) return slugify(aria);
+
+        const title = el.getAttribute('title');
+        if (title) return slugify(title);
+
+        // Visible text is the most stable identity a control has: it is what
+        // the user reads, so it changes only when the control's meaning does.
+        const text = el.textContent?.trim().replace(/\s+/g, ' ');
+        if (text && text.length >= 2 && text.length <= 48) return `~${slugify(text)}`;
+
+        // Icon-only: name the icon, qualified by the nearest labelled
+        // container (a section heading or tab) so the nine Trash2 buttons in
+        // one pane do not collapse into a single label.
+        const icon = iconName(el);
+        if (icon) {
+            const ctx = nearestLabel(el);
+
+            // Disambiguate among controls that would otherwise share a key:
+            // the same icon inside the same labelled container. Positional,
+            // so it is only appended when a collision actually exists.
+            const container = el.closest('[data-pane-id], [data-section-id], [role="dialog"]') || document.body;
+            const sameIcon = Array.from(container.querySelectorAll('button, [role="button"], [data-ai-element]'))
+                .filter((b) => iconName(b as HTMLElement) === icon && nearestLabel(b as HTMLElement) === ctx);
+            const suffix = sameIcon.length > 1 ? `#${sameIcon.indexOf(el)}` : '';
+
+            if (ctx) return `${ctx}/icon:${icon}${suffix}`;
+            return `icon:${icon}${suffix}`;
+        }
+
+        // Last resort: structural path from the nearest landmark. Positional,
+        // so it is only used for controls with no text and no icon.
+        const landmark = el.closest('[data-pane-id], [data-section-id], [data-section], [role="dialog"]') as HTMLElement | null;
+        const root = landmark || document.body;
+        const parts: string[] = [];
+
+        let node: HTMLElement | null = el;
+        while (node && node !== root && parts.length < 4) {
+            let seg = node.tagName.toLowerCase();
+            const parent: HTMLElement | null = node.parentElement;
+            if (parent) {
+                const sibs = Array.from(parent.children).filter(
+                    (c) => c.tagName === node!.tagName
+                );
+                if (sibs.length > 1) seg += `:${sibs.indexOf(node)}`;
+            }
+            parts.unshift(seg);
+            node = parent;
+        }
+
+        if (!parts.length) return null;
+        return parts.join('>');
+    };
+
+
 const ChatInterface = ({ onRerunSetup }: { onRerunSetup?: () => void }) => {
     const aiEnabled = useAiEnabled();
     const [gitPanelCollapsed, setGitPanelCollapsed] = useState(true);
@@ -287,21 +415,45 @@ const ChatInterface = ({ onRerunSetup }: { onRerunSetup?: () => void }) => {
 
 
     useEffect(() => {
+        const elementKey = deriveElementKey;
+
         const handleClick = (e: MouseEvent) => {
             const target = e.target as HTMLElement;
-            const interactive = target.closest('button, a, [role="button"]');
+            // Activity Intelligence surfaces are excluded: clicking Accept records a
+            // "click: Accept" event, which then feeds back into the next prediction as
+            // though it were genuine user behaviour. That steadily teaches the model to
+            // predict its own output.
+            if (target.closest('[data-activity-intelligence]')) return;
+
+            const interactive = target.closest('button, a, [role="button"], [data-ai-element]') as HTMLElement | null;
             const paneEl = target.closest('[data-pane-id]') as HTMLElement | null;
+            const paneId = paneEl?.getAttribute('data-pane-id') || null;
             const paneType = paneEl?.getAttribute('data-pane-type') || null;
-            const section = target.closest('[data-section]')?.getAttribute('data-section') || null;
+            const section =
+                target.closest('[data-section]')?.getAttribute('data-section') ||
+                target.closest('[data-section-id]')?.getAttribute('data-section-id') ||
+                null;
+
             if (interactive) {
                 const label = interactive.getAttribute('aria-label')
                     || interactive.getAttribute('title')
-                    || interactive.textContent?.trim().replace(/\s+/g, ' ').slice(0, 80) || null;
-                if (label && label.length > 0) {
-                    trackActivity('click', { label, section, pane: paneType, x: e.clientX, y: e.clientY });
+                    || interactive.textContent?.trim().replace(/\s+/g, ' ').slice(0, 80)
+                    || null;
+                const element = elementKey(interactive);
+                if (label || element) {
+                    // `pane` + `element` are what make this actionable later: the
+                    // suggestion can name the exact control, not just "click".
+                    trackActivity('click', {
+                        label,
+                        element,
+                        section,
+                        pane: paneType,
+                        paneId,
+                        x: e.clientX,
+                        y: e.clientY,
+                    });
                 }
-            } else if (paneEl) {
-                const paneId = paneEl.getAttribute('data-pane-id');
+            } else if (paneEl && paneId) {
                 trackActivity('pane_focus', { paneId, paneType, section });
             }
         };
@@ -708,6 +860,33 @@ const ChatInterface = ({ onRerunSetup }: { onRerunSetup?: () => void }) => {
             (window as any).api?.setWorkspacePath?.(currentPath);
         }
     }, [currentPath]);
+
+    // Publish the live pane map so Activity Intelligence can tell an open pane
+    // from one that only exists in history. Without this a `pane_focus`
+    // suggestion can name a pane the user closed minutes ago.
+    useEffect(() => {
+        const report = () => {
+            try {
+                const panes: Record<string, string> = {};
+                for (const [id, data] of Object.entries(contentDataRef.current || {})) {
+                    const type = (data as any)?.contentType;
+                    if (id && type) panes[id] = type;
+                }
+                (window as any).api?.reportOpenPanes?.({ panes });
+            } catch {}
+        };
+
+        report();
+        // Layout changes do not change contentDataRef identity, so poll briefly
+        // after mount and on pane updates rather than relying on a dependency.
+        const onPaneUpdate = () => report();
+        paneUpdateEmitter.addEventListener('pane-update', onPaneUpdate);
+        const timer = setInterval(report, 5000);
+        return () => {
+            paneUpdateEmitter.removeEventListener('pane-update', onPaneUpdate);
+            clearInterval(timer);
+        };
+    }, [paneUpdateEmitter]);
 
 
     useEffect(() => {
@@ -1328,6 +1507,236 @@ const ChatInterface = ({ onRerunSetup }: { onRerunSetup?: () => void }) => {
 
         if (api.api?.onMenuNewChat) {
             cleanups.push(api.api.onMenuNewChat(() => createNewConversationRef.current?.()));
+        }
+
+        // Act on an accepted Activity Intelligence suggestion.
+        //
+        // The predictor resolves a concrete target for the predicted label
+        // (paneId / url / filePath / command), so a suggestion can do something
+        // specific rather than just naming a verb. Everything here degrades to a
+        // sensible default when the target is missing.
+        if (api.api?.onExecuteActivitySuggestion) {
+            cleanups.push(api.api.onExecuteActivitySuggestion((suggestion: any) => {
+                try {
+                    const payload = suggestion || {};
+                    const action = String(payload.action || payload.predictedAction || '');
+                    const target = payload.target || {};
+                    const [verbRaw, labelTarget] = action.split(':', 2);
+                    const verb = verbRaw || '';
+
+                    const focusPane = (paneId?: string) => {
+                        if (!paneId) return false;
+                        if (!contentDataRef.current[paneId]) return false;
+                        setActiveContentPaneId(paneId);
+                        return true;
+                    };
+
+                    const openTarget = () => {
+                        if (target.url) {
+                            createNewBrowserRef.current?.(target.url);
+                            return true;
+                        }
+                        if (target.filePath) {
+                            handleFileClickRef.current?.(target.filePath);
+                            return true;
+                        }
+                        return false;
+                    };
+
+                    // Prefer the resolved pane: focusing it is what "pane_focus"
+                    // means, and it is the least destructive action.
+                    if (verb === 'pane_focus' || verb === 'pane_open') {
+                        // A pane id from history may refer to a pane the user has
+                        // since closed. Focusing it is impossible, so fall through
+                        // to opening a fresh pane of the same type instead.
+                        if (!target.stale && focusPane(target.paneId)) return;
+                        if (openTarget()) return;
+                        const wanted = target.paneType || labelTarget;
+                        if (wanted === 'terminal') { createNewTerminalRef.current?.(); return; }
+                        if (wanted === 'browser') { createNewBrowserRef.current?.(); return; }
+                        if (wanted === 'chat') { createNewConversationRef.current?.({ contentType: 'chat' }); return; }
+                        if (wanted === 'agent') { createNewConversationRef.current?.({ contentType: 'agent' }); return; }
+                        if (wanted) {
+                            // An existing pane of that type is a better answer than
+                            // spawning a duplicate.
+                            const match = Object.keys(contentDataRef.current)
+                                .find(id => contentDataRef.current[id]?.contentType === wanted);
+                            if (focusPane(match)) return;
+                        }
+                        return;
+                    }
+
+                    if (verb === 'pane_close') {
+                        focusPane(target.paneId);
+                        return;
+                    }
+
+                    if (verb === 'website_visit' || verb === 'browser_new_tab') {
+                        if (openTarget()) return;
+                        if (labelTarget) {
+                            const url = labelTarget.startsWith('http') ? labelTarget : `https://${labelTarget}`;
+                            createNewBrowserRef.current?.(url);
+                        }
+                        return;
+                    }
+
+                    if (verb === 'file_open') {
+                        if (openTarget()) return;
+                        if (labelTarget) handleFileClickRef.current?.(labelTarget);
+                        return;
+                    }
+
+                    if (verb === 'terminal_command' || verb === 'terminal_open') {
+                        const termId = target.paneId
+                            || Object.keys(contentDataRef.current)
+                                .find(id => contentDataRef.current[id]?.contentType === 'terminal');
+                        if (focusPane(termId)) {
+                            // Put the command in the terminal rather than only
+                            // switching to it; otherwise "accept" does nothing.
+                            const cmd = target.command || labelTarget;
+                            if (cmd) handleSendToTerminalRef.current?.(String(cmd));
+                            return;
+                        }
+                        createNewTerminalRef.current?.();
+                        return;
+                    }
+
+                    if (verb === 'keystroke_batch' || verb === 'text_input') {
+                        // The suggestion is "you are about to type this"; put the
+                        // text into the terminal it was captured from.
+                        const text = target.text
+                            || (action.includes(':') ? action.slice(action.indexOf(':') + 1) : '');
+                        const termId = target.paneId
+                            || Object.keys(contentDataRef.current)
+                                .find(id => contentDataRef.current[id]?.contentType === 'terminal');
+                        if (focusPane(termId) && text) {
+                            handleSendToTerminalRef.current?.(String(text));
+                            return;
+                        }
+                        if (text && createNewTerminalRef.current) {
+                            createNewTerminalRef.current();
+                            return;
+                        }
+                        return;
+                    }
+
+                    if (verb === 'chat_message' || verb === 'chat_open') {
+                        const chatId = target.paneId
+                            || Object.keys(contentDataRef.current)
+                                .find(id => contentDataRef.current[id]?.contentType === 'chat');
+                        if (focusPane(chatId)) return;
+                        createNewConversationRef.current?.({ contentType: 'chat' });
+                        return;
+                    }
+
+                    if (verb === 'click') {
+                        // `click:<where>/<element>`. `where` is the pane type, a
+                        // section id, or "app". Splitting on the FIRST slash keeps
+                        // element ids that contain slashes or colons intact.
+                        const slash = action.indexOf('/');
+                        const where = slash === -1 ? '' : action.slice(0, slash);
+                        const elementId = slash === -1 ? '' : action.slice(slash + 1);
+
+                        // Narrow to the originating pane when known, else any pane
+                        // of that type, else fall back to the document.
+                        let scope: ParentNode = document;
+                        let scoped = false;
+                        if (target.paneId && contentDataRef.current[target.paneId]) {
+                            const el = document.querySelector(`[data-pane-id="${target.paneId}"]`);
+                            if (el) { scope = el; scoped = true; }
+                        }
+                        if (!scoped && where) {
+                            const byType = Object.keys(contentDataRef.current)
+                                .find(id => contentDataRef.current[id]?.contentType === where);
+                            if (byType) {
+                                const el = document.querySelector(`[data-pane-id="${byType}"]`);
+                                if (el) { scope = el; scoped = true; }
+                            }
+                            if (!scoped) {
+                                const sectionEl = document.querySelector(`[data-section-id="${where}"], [data-section="${where}"]`);
+                                if (sectionEl) { scope = sectionEl; scoped = true; }
+                            }
+                        }
+
+                        /**
+                         * Find the control a suggestion refers to.
+                         *
+                         * Elements are matched by their explicit `data-ai-element`
+                         * first; the capture path also derives ids from text, icon
+                         * names and structure for the ~92% of controls that declare
+                         * nothing, so those derived keys must resolve too.
+                         */
+                        const findElement = (root: ParentNode): HTMLElement | null => {
+                            if (!elementId) return null;
+
+                            const explicit = root.querySelector(
+                                `[data-ai-element="${elementId.replace(/["\\]/g, '\\$&')}"]`
+                            ) as HTMLElement | null;
+                            if (explicit) return explicit;
+
+                            const controls = Array.from(
+                                root.querySelectorAll('button, a, [role="button"]')
+                            ) as HTMLElement[];
+
+                            // Exact derived-key match (needs the same deriver used
+                            // at capture time, applied here at click time).
+                            for (const c of controls) {
+                                if (deriveElementKey(c) === elementId) return c;
+                            }
+
+                            // Text match, ignoring the `~` marker and slugging.
+                            const needle = elementId.replace(/^~/, '');
+                            for (const c of controls) {
+                                const t = c.textContent?.trim().replace(/\s+/g, ' ');
+                                if (t && slugify(t) === needle) return c;
+                            }
+
+                            // Icon match, ignoring any `context/` prefix and `#n`.
+                            const iconPart = elementId.split('/').pop() || '';
+                            const iconMatch = iconPart.match(/icon:([a-z0-9-]+)/i);
+                            if (iconMatch) {
+                                const wanted = iconMatch[1];
+                                const idx = iconPart.includes('#')
+                                    ? parseInt(iconPart.split('#')[1], 10)
+                                    : -1;
+                                const same = controls.filter((c) => {
+                                    const svg = c.querySelector('svg');
+                                    const cls = svg?.getAttribute('class') || '';
+                                    const m = cls.match(/lucide-([a-z0-9-]+)/i);
+                                    return m && m[1] === wanted;
+                                });
+                                const pick = idx >= 0 ? same[idx] : same[0];
+                                if (pick) return pick;
+                            }
+
+                            return null;
+                        };
+
+                        const el = findElement(scope) || (scoped ? findElement(document) : null);
+                        if (el) {
+                            if (target.paneId) focusPane(target.paneId);
+                            el.click();
+                            return;
+                        }
+
+                        // Control no longer present: land the user in the pane the
+                        // suggestion pointed at rather than doing nothing.
+                        if (target.paneId && focusPane(target.paneId)) return;
+                        if (where) {
+                            const match = Object.keys(contentDataRef.current)
+                                .find(id => contentDataRef.current[id]?.contentType === where);
+                            if (focusPane(match)) return;
+                        }
+                        return;
+                    }
+
+                    // Unknown verbs: opening the target is the only useful reading.
+                    if (openTarget()) return;
+                    if (target.paneId && focusPane(target.paneId)) return;
+                } catch (err) {
+                    console.error('Failed to execute activity suggestion:', err);
+                }
+            }));
         }
         if (api.api?.onMenuNewTerminal) {
             cleanups.push(api.api.onMenuNewTerminal(() => createNewTerminalRef.current?.()));
@@ -2033,7 +2442,8 @@ const handleOpenHelpEvent = () => createHelpPaneRef.current?.();
     const handleFileClickRef = useRef<((filePath: string) => void) | null>(null);
     const createNewTerminalRef = useRef<((type?: string) => void) | null>(null);
     const createNewConversationRef = useRef<((opts?: any) => void) | null>(null);
-    const createNewBrowserRef = useRef<(() => void) | null>(null);
+    const createNewBrowserRef = useRef<((url?: string) => void) | null>(null);
+    const handleSendToTerminalRef = useRef<((text: string) => void) | null>(null);
     const handleCreateNewFolderRef = useRef<(() => void) | null>(null);
     const createSettingsPaneRef = useRef<(() => void) | null>(null);
     const createSearchPaneRef = useRef<((query?: string) => void) | null>(null);
@@ -5084,7 +5494,8 @@ const handleBrowserDialogNavigate = (url) => {
         createNewConversationRef.current = createNewConversation;
         createNewBrowserRef.current = createNewBrowser;
         handleCreateNewFolderRef.current = handleCreateNewFolder;
-    }, [createNewTerminal, createNewConversation, createNewBrowser, handleCreateNewFolder]);
+        handleSendToTerminalRef.current = handleSendToTerminal;
+    }, [createNewTerminal, createNewConversation, createNewBrowser, handleCreateNewFolder, handleSendToTerminal]);
 
     useEffect(() => {
         const parseShortcut = (shortcut: string) => {
@@ -8027,10 +8438,13 @@ const renderMainContent = () => {
                                 {(() => {
                                     try {
                                         if (recentPaths.length === 0) return null;
+                                        // Bounded width centres the two-column grid beneath the
+                                        // icon/Browse cluster. The heading inside is centred
+                                        // independently so it does not follow text-left.
                                         return (
-                                            <div className="w-full mt-2 text-left">
-                                                <p className="text-xs uppercase tracking-wider opacity-50 mb-3">Recent Folders</p>
-                                                <div className="grid grid-cols-2 gap-1">
+                                            <div className="mt-2 w-96 max-w-full text-left">
+                                                <p className="text-center text-xs uppercase tracking-wider opacity-50 mb-3">Recent Folders</p>
+                                                <div className="grid grid-cols-2 gap-1 items-stretch justify-items-stretch">
                                                     {recentPaths.slice(0, 10).map(p => (
                                                         <button
                                                             key={p}
@@ -8047,10 +8461,11 @@ const renderMainContent = () => {
                                                                     setCurrentPath(p);
                                                                 }
                                                             }}
-                                                            className="flex items-center gap-2 px-3 py-2 rounded theme-hover text-left"
+                                                            className="flex items-center gap-2 px-3 py-2 rounded theme-hover text-left min-w-0"
+                                                            title={p}
                                                         >
                                                             <Folder size={14} className="text-purple-400 flex-shrink-0" />
-                                                            <span className="text-sm font-mono truncate theme-text-primary">
+                                                            <span className="text-sm font-mono truncate theme-text-primary min-w-0">
                                                                 {p.split('/').slice(-2).join('/')}
                                                             </span>
                                                         </button>
@@ -8062,12 +8477,12 @@ const renderMainContent = () => {
                                 })()}
                             </div>
                         )}
-                        <div className="mb-8">
+                        <div className="mb-8 w-96 max-w-full">
                             {(() => {
                                 const mod = navigator.platform?.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+';
                                 const shift = navigator.platform?.toLowerCase().includes('mac') ? '⇧' : 'Shift+';
                                 return (<>
-                                    <div className="text-sm uppercase tracking-wider text-gray-500 mb-4">Keyboard Shortcuts</div>
+                                    <div className="text-center text-sm uppercase tracking-wider text-gray-500 mb-4">Keyboard Shortcuts</div>
                                     <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
                                         <div className="text-right text-gray-500">{mod}P</div><div className="text-left">Command palette</div>
                                         <div className="text-right text-gray-500">{mod}{shift}C</div><div className="text-left">New chat</div>
@@ -8157,18 +8572,18 @@ const renderMainContent = () => {
                             Experiencing issues? Report at{' '}
                             <a
                                 href="#"
-                                onClick={(e) => { e.preventDefault(); createNewBrowser('https://github.com/npc-worldwide/incognide'); }}
+                                onClick={(e) => { e.preventDefault(); createNewBrowser('https://github.com/NPC-Worldwide/incognide'); }}
                                 className="text-gray-500 hover:text-gray-400 underline"
                             >
-                                github.com/npc-worldwide/incognide
+                                github.com/NPC-Worldwide/incognide
                             </a>
                             {' '}or email{' '}
                             <a
                                 href="#"
-                                onClick={(e) => { e.preventDefault(); (window as any).api?.openExternal?.('mailto:info@npcworldwi.de'); }}
+                                onClick={(e) => { e.preventDefault(); (window as any).api?.openExternal?.('mailto:caug@enpisi.com'); }}
                                 className="text-gray-500 hover:text-gray-400 underline"
                             >
-                                info@npcworldwi.de
+                                caug@enpisi.com
                             </a>
                         </div>
                     </div>

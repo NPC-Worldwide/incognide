@@ -1687,6 +1687,7 @@ except Exception as e:
                             onClick={runAllCells}
                             disabled={isExecuting !== null}
                             className="p-1 theme-hover rounded text-green-400 disabled:opacity-50"
+                            data-ai-element="run-all-cells"
                             title="Run All Cells"
                         >
                             <PlayCircle size={14} />
@@ -1702,6 +1703,7 @@ except Exception as e:
                             onClick={save}
                             disabled={!hasChanges || isSaving}
                             className="p-1 theme-hover rounded disabled:opacity-50"
+                            data-ai-element="notebook-save"
                             title="Save (Ctrl+S)"
                         >
                             <Save size={14} />
@@ -1746,7 +1748,8 @@ except Exception as e:
                             <button
                                 onClick={() => addCell(notebook.cells.length - 1, 'code')}
                                 className="p-1 theme-hover rounded"
-                                title="Add Code Cell"
+                                data-ai-element="add-code-cell"
+                            title="Add Code Cell"
                             >
                                 <Plus size={14} />
                             </button>
@@ -1987,6 +1990,7 @@ except Exception as e:
                                             onClick={() => runAllBefore(index)}
                                             disabled={isExecuting !== null}
                                             className="p-1 text-blue-400 hover:bg-blue-500/20 rounded disabled:opacity-50"
+                                            data-ai-element={`run-above:${index}`}
                                             title="Run All Above (inclusive)"
                                         >
                                             <SkipBack size={12} />
@@ -1994,6 +1998,7 @@ except Exception as e:
                                         <button
                                             onClick={() => executeCell(index)}
                                             disabled={isExecuting === index}
+                                            data-ai-element={`run-cell:${index}`}
                                             className="p-1 text-green-400 hover:bg-green-500/20 rounded disabled:opacity-50"
                                             title="Run Cell"
                                         >
@@ -2071,6 +2076,7 @@ except Exception as e:
                                 <button
                                     onClick={() => deleteCell(index)}
                                     disabled={notebook.cells.length <= 1}
+                                    data-ai-element={`delete-cell:${index}`}
                                     className="p-1 text-red-400 hover:bg-red-500/20 rounded disabled:opacity-50"
                                     title="Delete Cell"
                                 >
@@ -2320,7 +2326,8 @@ except Exception as e:
                                     onClick={refreshVariables}
                                     disabled={variablesLoading || kernelStatus !== 'connected'}
                                     className="p-1 hover:bg-gray-700 rounded text-gray-400 disabled:opacity-50"
-                                    title="Refresh Variables"
+                                    data-ai-element="refresh-variables"
+                            title="Refresh Variables"
                                 >
                                     <RefreshCw size={12} className={variablesLoading ? 'animate-spin' : ''} />
                                 </button>

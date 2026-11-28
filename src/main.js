@@ -495,6 +495,12 @@ ipcMain.on('menu-action', (event, { action, url }) => {
     const win = getTargetWindow(event);
     if (!win) return;
     switch (action) {
+        case 'menu-activity-accept': {
+            const focused = BrowserWindow.getFocusedWindow();
+            const targetWin = focused && !focused.isDestroyed() ? focused : win;
+            targetWin?.webContents.send('execute-activity-suggestion', { action: url });
+            break;
+        }
         case 'reload': win.webContents.reload(); break;
         case 'forceReload': win.webContents.reloadIgnoringCache(); break;
         case 'toggleDevTools': openAttachedDevTools(win); break;
@@ -1548,6 +1554,18 @@ ipcMain.on('set-workspace-path', (event, workspacePath) => {
     workspacePathByWindow.set(windowId, normalized);
     addOpenWorkspace(normalized);
     recordWorkspaceHistory(normalized);
+    try {
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('workspace-path-changed', normalized);
+      }
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (win && !win.isDestroyed()) {
+        const folderName = normalized.split(/[\\/]/).filter(Boolean).pop() || normalized;
+        win.setTitle(`${folderName} — Incognide`);
+      }
+    } catch (e) {
+      log(`[WORKSPACE] broadcast failed: ${e && e.message}`);
+    }
     log(`[DOWNLOAD] Workspace path for window ${windowId}: ${normalized}`);
   }
 });
@@ -3035,6 +3053,9 @@ function createWindow(cliArgs = {}) {
         removeOpenWorkspace(closingPath);
         workspacePathByWindow.delete(win.webContents.id);
       }
+      // Drop this window's live pane map so a prediction in another window
+      // never resolves against a layout that is going away.
+      try { require('./ipc/settings').dropOpenPanesForWindow?.(win.id); } catch {}
     });
 
     win.webContents.session.setPermissionRequestHandler((webContents, permission, callback) => {
@@ -3468,6 +3489,7 @@ function createManagerWindow() {
   });
 
   managerWindow.on('closed', () => {
+    try { require('./ipc/settings').dropOpenPanesForWindow?.(managerWindow?.id); } catch {}
     managerWindow = null;
   });
 
