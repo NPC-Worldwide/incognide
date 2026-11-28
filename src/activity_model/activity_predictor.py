@@ -42,7 +42,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 try:
-    from qstk.cnn import forward_backward
+    from qstk.cnn.ssm_autograd import forward_backward
     HAS_TORCH = True
 except ImportError:
     HAS_TORCH = False
