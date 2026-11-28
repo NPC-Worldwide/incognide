@@ -28,6 +28,45 @@ function _dropPanesForWindow(windowId) {
 settingsExports.dropOpenPanesForWindow = _dropPanesForWindow;
 
 /**
+ * Resolve the live pane map for a BrowserWindow id.
+ *
+ * Returns the `{ paneId: paneType }` map most recently reported by the
+ * renderer for that window, or `{}` when nothing has been reported yet, so
+ * callers can treat "no panes" and "unknown window" identically.
+ */
+function _openPanesForWindow(windowId) {
+    if (windowId === null || windowId === undefined) return {};
+    return paneStore.get(windowId) || {};
+}
+settingsExports.openPanesForWindow = _openPanesForWindow;
+
+/**
+ * BrowserWindow id for the webContents that sent an IPC message.
+ *
+ * Handlers receive an Electron `event` whose `sender` is a webContents, not a
+ * window, so `sender.id` is a webContents id and does not match the id used to
+ * key `paneStore`. Resolve through `BrowserWindow.fromWebContents` and fall
+ * back to the webContents id only when the window is already gone.
+ */
+function _windowIdForSender(sender) {
+    if (!sender) return null;
+    try {
+        const win = BrowserWindow.fromWebContents(sender);
+        if (win && !win.isDestroyed()) return win.id;
+    } catch {}
+    return sender.id ?? null;
+}
+settingsExports.windowIdForSender = _windowIdForSender;
+
+function _setOpenPanesForWindow(windowId, panes) {
+    if (windowId === null || windowId === undefined) return;
+    try {
+        paneStore.set(windowId, panes || {});
+    } catch {}
+}
+settingsExports.setOpenPanesForWindow = _setOpenPanesForWindow;
+
+/**
  * Expand a leading `~` to the user's home directory.
  *
  * Uses path.join rather than string concatenation so the result has the
@@ -4316,6 +4355,14 @@ function _activityLabel(activityType, data) {
     }
   });
 
+  // Renderer publishes its live `{ paneId: paneType }` map here so Activity
+  // Intelligence can distinguish open panes from panes that only exist in
+  // history. Fire-and-forget (ipcRenderer.send), so there is nothing to return.
+  ipcMain.on('activity-open-panes', (event, payload = {}) => {
+    const windowId = _windowIdForSender(event.sender);
+    _setOpenPanesForWindow(windowId, payload?.panes || {});
+  });
+
   ipcMain.handle('predict-activity-now', async (event, opts = {}) => {
     const windowId = opts?.windowId ?? _windowIdForSender(event.sender);
     return await _predictWithDecisionModel('manual', opts?.openPanes || null, windowId, event.sender.id);
@@ -4551,6 +4598,73 @@ function _activityLabel(activityType, data) {
           };
       } catch {
           return { enabled: false, base_repo_id: '' };
+      }
+  }
+
+  /**
+   * Ensure the prediction log table exists.
+   *
+   * The daemon creates this table on the headless path, but the Electron main
+   * process can call into the prediction pipeline before the daemon has ever
+   * run, so it needs to be able to create it too. Schema is kept identical to
+   * src/daemon/incognide-daemon.js so both writers agree.
+   */
+  let _predictionLogTableReady = false;
+  async function _ensurePredictionLogTable() {
+      if (_predictionLogTableReady) return;
+      await dbQuery(
+          `CREATE TABLE IF NOT EXISTS activity_prediction_log (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             created_at TEXT NOT NULL,
+             provider TEXT,
+             model TEXT,
+             status TEXT NOT NULL,
+             predicted_action TEXT,
+             confidence REAL,
+             top_k TEXT,
+             latency_ms INTEGER,
+             error TEXT,
+             trigger TEXT
+           )`
+      );
+      _predictionLogTableReady = true;
+  }
+
+  /**
+   * Record one prediction attempt.
+   *
+   * Best-effort by design: a failure to log must never break a prediction the
+   * user is waiting on, so every error path here swallows and reports through
+   * the regular log channel. `originSenderId` identifies the webContents that
+   * requested the prediction; it is not a column, so it only appears in error
+   * diagnostics. The table is trimmed to the most recent 500 rows.
+   */
+  async function _logPrediction(entry = {}, originSenderId = null) {
+      try {
+          await _ensurePredictionLogTable();
+          await dbQuery(
+              `INSERT INTO activity_prediction_log
+               (created_at, provider, model, status, predicted_action, confidence, top_k, latency_ms, error, trigger)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                  new Date().toISOString(),
+                  entry.provider || null,
+                  entry.model || null,
+                  entry.status || 'error',
+                  entry.predicted_action || null,
+                  typeof entry.confidence === 'number' ? entry.confidence : null,
+                  entry.top_k ? JSON.stringify(entry.top_k) : null,
+                  entry.latency_ms ?? null,
+                  entry.error || null,
+                  entry.trigger || 'manual',
+              ]
+          );
+          await dbQuery(
+              `DELETE FROM activity_prediction_log
+                WHERE id NOT IN (SELECT id FROM activity_prediction_log ORDER BY id DESC LIMIT 500)`
+          );
+      } catch (err) {
+          log(`[activity] failed to log prediction (sender=${originSenderId ?? 'unknown'}): ${err.message}`);
       }
   }
 
