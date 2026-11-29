@@ -16,7 +16,11 @@ google-genai
 ollama
 openai
 docstring_parser
-litellm
+# litellm is already pinned exactly by npcpy[system1] (npcpy 2.1.30 -> litellm==1.111.0).
+# Keep an explicit lower bound here so a future npcpy bump cannot silently resolve
+# to an older litellm whose `rust_bridge` layout differs from what the PyInstaller
+# hook in pyinstaller_hooks/hook-litellm.py collects.
+litellm>=1.111.0
 pyarrow<=16.1.0
 protobuf>=3.20.0,<4.0.0
 # Activity Intelligence needs qstk.cnn.ssm (ACTION_TO_IDX, make_predictor, …).

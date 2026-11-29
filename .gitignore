@@ -164,6 +164,9 @@ cython_debug/
 dist-electron/
 build/
 pyinstaller*
+# ...but keep the hand-written PyInstaller hooks (needed by the frozen backend build)
+!pyinstaller_hooks/
+!pyinstaller_hooks/**
 
 # PyCharm
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
