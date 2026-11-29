@@ -4,6 +4,17 @@ on:
   push:
     branches:
       - main
+  # Run the PyInstaller build on PRs that can affect the frozen backend. Without
+  # this, a PR can break the packaged binary and still merge green, because the
+  # only workflow that runs PyInstaller (and the --test-import smoke test) was
+  # push-to-main only. All upload/release steps below are gated on
+  # github.ref == 'refs/heads/main', so PR runs build but never publish.
+  pull_request:
+    paths:
+      - 'requirements.txt'
+      - 'incognide_serve.py'
+      - 'pyinstaller_hooks/**'
+      - '.github/workflows/build.yaml'
   workflow_dispatch:
 
 permissions:
