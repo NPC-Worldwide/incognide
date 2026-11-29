@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    # Packaging is expensive (PyInstaller + Electron on three platforms) and a
+    # docs-only change cannot affect the binary, so skip those pushes entirely.
+    paths-ignore:
+      - '**.md'
+      - 'gh_images/**'
+      - 'docs/**'
   # Run the PyInstaller build on PRs that can affect the frozen backend. Without
   # this, a PR can break the packaged binary and still merge green, because the
   # only workflow that runs PyInstaller (and the --test-import smoke test) was

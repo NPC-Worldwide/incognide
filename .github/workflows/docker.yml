@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    # A docs-only change does not alter the image; don't rebuild and republish it.
+    paths-ignore:
+      - '**.md'
+      - 'gh_images/**'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
