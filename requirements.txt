@@ -8,7 +8,12 @@ flask_sse
 redis
 pyyaml
 pillow
-npcpy[system1]>=2.1.29
+# Pinned exactly: npcpy 2.1.30 -> litellm==1.111.0, which is the rust_bridge layout
+# that pyinstaller_hooks/hook-litellm.py targets. A floating lower bound here lets CI
+# silently resolve a different npcpy/litellm pair than local dev, which is how the
+# frozen backend shipped broken (dev had npcpy 2.1.29 -> litellm 1.91.1 with no
+# rust_bridge/host/, CI resolved 2.1.30 -> litellm 1.111.0 which requires it).
+npcpy[system1]==2.1.30
 sentence_transformers
 scikit-learn
 anthropic
@@ -16,7 +21,11 @@ google-genai
 ollama
 openai
 docstring_parser
-litellm
+# npcpy pins litellm==1.111.0, so this bound is a backstop, not the effective pin.
+# litellm >= 1.111 resolves litellm.rust_bridge.host.* from Rust at runtime; anything
+# older (e.g. 1.91.x) has no `rust_bridge/host/` at all. Keep the floor aligned with
+# pyinstaller_hooks/hook-litellm.py so the two cannot drift apart.
+litellm>=1.111.0
 pyarrow<=16.1.0
 protobuf>=3.20.0,<4.0.0
 # Activity Intelligence needs qstk.cnn.ssm (ACTION_TO_IDX, make_predictor, …).

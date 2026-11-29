@@ -62,6 +62,48 @@ if getattr(sys, 'frozen', False):
     except Exception:
         pass
 
+def _check_litellm_rust_bridge():
+    """Verify the litellm Rust bridge survived freezing; return an error or None.
+
+    litellm >= 1.111 resolves ``litellm.rust_bridge.host.*`` from Rust at
+    runtime, so those modules are invisible to PyInstaller's static analysis.
+    If ``pyinstaller_hooks/hook-litellm.py`` (or the equivalent
+    ``--collect-submodules=litellm.rust_bridge`` flag) is missing from the
+    build, ``import litellm`` dies deep inside ``get_model_cost_map`` with a
+    bare ``ModuleNotFoundError`` that gives no hint at the real cause.
+    """
+    try:
+        import litellm.rust_bridge.host.logger  # noqa: F401
+        import litellm.rust_bridge.host.model_cost  # noqa: F401
+    except ImportError as exc:
+        return exc
+    return None
+
+
+def _report_unbundled_bridge(exc):
+    msg = (
+        "\n[PREFLIGHT] litellm.rust_bridge modules were not bundled into this build:\n"
+        f"[PREFLIGHT]   {exc!r}\n"
+        "[PREFLIGHT] This is a frozen-build configuration problem, not a missing pip\n"
+        "[PREFLIGHT] dependency: litellm.rust_bridge ships inside the litellm wheel.\n"
+        "[PREFLIGHT] Rebuild with the litellm hook enabled, e.g.\n"
+        "[PREFLIGHT]   pyinstaller --additional-hooks-dir=pyinstaller_hooks ... incognide_serve.py\n"
+        "[PREFLIGHT] or pass --collect-submodules=litellm.rust_bridge explicitly.\n"
+    )
+    sys.stderr.write(msg)
+    sys.stderr.flush()
+    return msg
+
+
+if getattr(sys, 'frozen', False):
+    _bridge_error = _check_litellm_rust_bridge()
+    if _bridge_error is not None:
+        _report_unbundled_bridge(_bridge_error)
+        if sys.argv[1:] == ['--test-import']:
+            print("[TEST] FAILED: litellm.rust_bridge.host not bundled")
+        sys.exit(1)
+
+
 from npcpy.serve import start_flask_server
 
 if __name__ == "__main__":
@@ -72,6 +114,7 @@ if __name__ == "__main__":
         from npcpy.npc_compiler import CLIAgent, NPC, Team
         print("[TEST] Importing npcpy.gen.cli_agent...")
         from npcpy.gen.cli_agent import run_cli_agent, _is_cli_provider
+        print("[TEST] litellm rust_bridge OK")
         print("[TEST] All imports OK")
         sys.exit(0)
 
