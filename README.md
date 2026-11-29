@@ -64,27 +64,52 @@ The wizard writes preferences to `localStorage` (theme, fonts, shortcuts, UI def
 
 The setup wizard (Local Models step) and the in-app Model Manager both probe these endpoints and binary locations:
 
-| Provider    | Server port | Binary / app checks                                        |
-|-------------|-------------|------------------------------------------------------------|
-| Ollama      | 11434       | `ollama` in PATH; `/Applications/Ollama.app` on macOS      |
-| LM Studio   | 1234        | `lms` in PATH; `/Applications/LM Studio.app` on macOS      |
-| llama.cpp   | 8080        | `llama-server`, `llama-cli`, or `koboldcpp` in PATH        |
-| oMLX        | 8000        | `omlx` in PATH; `/Applications/oMLX.app` (macOS only)      |
+<details>
+<summary><b>Ollama</b> &nbsp;·&nbsp; port <code>11434</code></summary>
 
-Each tile shows one of three states: **Running** (server responds), **Installed (not running)** (binary or app found but port is dead), or **Not found**. The Model Manager has Start/Stop buttons when the binary is installed:
+- **Detected by:** `ollama` in PATH; `/Applications/Ollama.app` on macOS
+- **Start:** `open -a Ollama` (macOS) or `ollama serve` (Linux)
+- **Stop:** `pkill -f 'ollama serve'`, or kill from the Windows system tray
 
-- Ollama: `open -a Ollama` (macOS) or `ollama serve` (Linux). Stop via `pkill -f 'ollama serve'` (or kill from the Windows system tray).
-- LM Studio: `lms server start` / `lms server stop` if the `lms` CLI is present; otherwise the app launches and you start the server from the Developer tab.
-- llama.cpp: requires a model path to start, so Incognide prints the exact command (`llama-server -m <model.gguf> --port 8080`) for you to run in a terminal. Stop via `pkill -f llama-server`.
-- oMLX: `open -a oMLX` launches the menu-bar app; stop/start the server from its menu-bar icon.
+</details>
+
+<details>
+<summary><b>LM Studio</b> &nbsp;·&nbsp; port <code>1234</code></summary>
+
+- **Detected by:** `lms` in PATH; `/Applications/LM Studio.app` on macOS
+- **Start:** `lms server start` if the `lms` CLI is present; otherwise the app launches and you start the server from the Developer tab
+- **Stop:** `lms server stop`
+
+</details>
+
+<details>
+<summary><b>llama.cpp</b> &nbsp;·&nbsp; port <code>8080</code></summary>
+
+- **Detected by:** `llama-server`, `llama-cli`, or `koboldcpp` in PATH
+- **Start:** requires a model path, so Incognide prints the exact command (`llama-server -m <model.gguf> --port 8080`) for you to run in a terminal
+- **Stop:** `pkill -f llama-server`
+
+</details>
+
+<details>
+<summary><b>oMLX</b> &nbsp;·&nbsp; port <code>8000</code> &nbsp;·&nbsp; macOS only</summary>
+
+- **Detected by:** `omlx` in PATH; `/Applications/oMLX.app` on macOS
+- **Start:** `open -a oMLX` launches the menu-bar app
+- **Stop:** stop/start the server from its menu-bar icon
+
+</details>
+
+Each tile shows one of three states: **Running** (server responds), **Installed (not running)** (binary or app found but port is dead), or **Not found**. The Model Manager has Start/Stop buttons when the binary is installed; the exact command for each provider is listed in its chip above.
 
 GGUF / GGML model files can be loaded directly without a server, but only if **llama.cpp or koboldcpp is installed** — the Model Manager's GGUF tab depends on that engine and shows "Not found" otherwise.
 
 #### Cloud providers
 
-Add API keys on the **Cloud keys** step of the wizard, or later in **Settings → Global Settings** or **Team Management → API keys**. Keys are stored in `~/.incogniderc` as `export <PROVIDER>_API_KEY=...`.
+Add API keys on the **Cloud keys** step of the wizard, or later in **Settings → Global Settings** or **Team Management → API keys**. Keys are stored in `~/.incogniderc` as `export <PROVIDER>_API_KEY=...`. The variable each provider reads is shown on its chip.
 
-#### OrcaRouter
+<details>
+<summary><b>OrcaRouter</b> &nbsp;·&nbsp; <code>ORCAROUTER_API_KEY</code> &nbsp;·&nbsp; API key or OAuth</summary>
 
 Try out almost 200 different models from 15 different providers with OrcaRouter using our [referral link](https://www.orcarouter.ai/ref/ref_900cb60d234853be6842)!
 
@@ -99,81 +124,58 @@ Both paths produce the same durable API key, stored encrypted with Electron `saf
 
 **Endpoints.** Inference and model discovery use `https://api.orcarouter.ai/v1` with the OpenAI wire format. Authentication uses a different origin, `https://www.orcarouter.ai`, at `/auth` and `/api/v1/auth/keys`. Self-hosted deployments can set `ORCA_BASE_URL` (shared origin, `/v1` is appended for inference) or the explicit `ORCA_AUTH_BASE_URL` / `ORCA_API_BASE_URL` overrides, which take precedence. Remote origins must be HTTPS; plain HTTP is accepted only for loopback.
 
+</details>
 
-#### API Route
+<details>
+<summary><b>API Route</b> &nbsp;·&nbsp; <code>API_ROUTE_API_KEY</code></summary>
 
-Get your own key from [API Route](https://api-route.com) and save it as
-`API_ROUTE_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide
-after changing environment variables. Model Manager detects API Route and uses
-`https://global.api-route.com/v1` for its OpenAI-compatible API. Add the detected
-provider, then expand its card to load the models available to your key;
-`gpt-6.1-sol` is the default model. API usage is billed separately by API Route.
+Get your own key from [API Route](https://api-route.com) and save it as `API_ROUTE_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects API Route and uses `https://global.api-route.com/v1` for its OpenAI-compatible API. Add the detected provider, then expand its card to load the models available to your key; `gpt-6.1-sol` is the default model. API usage is billed separately by API Route.
 
-#### cheapaimodel
+</details>
 
-Get your own key from [cheapaimodel](https://console.cheapaimodel.ai/keys) and save
-it as `CHEAPAIMODEL_API_KEY` in Global Settings or `~/.incogniderc`. Restart
-Incognide after changing environment variables. Model Manager detects cheapaimodel
-and uses `https://api.cheapaimodel.ai/v1` for its OpenAI-compatible API. Add the
-detected provider, then expand its card to load the models available to your key;
-`deepseek-v4-1-flash` is the default model. API usage is billed separately by cheapaimodel.
-#### Standard Compute
+<details>
+<summary><b>cheapaimodel</b> &nbsp;·&nbsp; <code>CHEAPAIMODEL_API_KEY</code></summary>
 
-Get your own key from [Standard Compute](https://standardcompute.com) and save it
-as `STANDARDCOMPUTE_API_KEY` in Global Settings or `~/.incogniderc`. Restart
-Incognide after changing environment variables. Model Manager detects Standard
-Compute and uses `https://api.stdcmpt.com/v1` for its OpenAI-compatible API. Add
-the detected provider, then expand its card to load the models available to your
-key. The default model `StandardCompute` sends each request to the cheapest
-enabled model that can handle it, with automatic fallback; you can also pin a
-specific model id from the list.
+Get your own key from [cheapaimodel](https://console.cheapaimodel.ai/keys) and save it as `CHEAPAIMODEL_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects cheapaimodel and uses `https://api.cheapaimodel.ai/v1` for its OpenAI-compatible API. Add the detected provider, then expand its card to load the models available to your key; `deepseek-v4-1-flash` is the default model. API usage is billed separately by cheapaimodel.
 
+</details>
+
+<details>
+<summary><b>Standard Compute</b> &nbsp;·&nbsp; <code>STANDARDCOMPUTE_API_KEY</code></summary>
+
+Get your own key from [Standard Compute](https://standardcompute.com) and save it as `STANDARDCOMPUTE_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Standard Compute and uses `https://api.stdcmpt.com/v1` for its OpenAI-compatible API. Add the detected provider, then expand its card to load the models available to your key. The default model `StandardCompute` sends each request to the cheapest enabled model that can handle it, with automatic fallback; you can also pin a specific model id from the list.
+
+</details>
+
+<details>
+<summary><b>Runcrate</b> &nbsp;·&nbsp; <code>RUNCRATE_API_KEY</code></summary>
+
+Get your own key from the [Runcrate dashboard](https://runcrate.ai/dashboard/api-keys) and save it as `RUNCRATE_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Runcrate and uses `https://api.runcrate.ai/v1` for its OpenAI-compatible API to open-weight models. Add the detected provider, then expand its card to load the models available to your key; `deepseek-ai/DeepSeek-V4.1-Flash` is the default model. API usage is billed separately by Runcrate ([docs](https://runcrate.ai/docs/models/overview)).
+
+</details>
+
+<details>
+<summary><b>Synap</b> &nbsp;·&nbsp; <code>SYNAP_API_KEY</code></summary>
+
+Get your own key from [Synap](https://synap402.com) and save it as `SYNAP_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Synap and uses `https://synap402.com/v1` for its OpenAI-compatible API; the default model `synap-v1` auto-routes each request to whichever model Synap serves can handle it, billed at that model's price. Synap is operated by Linkrra and is independent of Incognide; your prompts and key go directly to Synap under its own terms, the same as any other cloud provider listed here. API usage is billed separately by Synap.
+
+</details>
+
+<details>
+<summary><b>MartLLM</b> &nbsp;·&nbsp; <code>UBERLLM_API_KEY</code></summary>
+
+Get your own key from [MartLLM](https://martllm.com/signup) and save it as `UBERLLM_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects MartLLM and uses `https://api.martllm.com/v1` for its OpenAI-compatible API to models from many vendors (DeepSeek, Anthropic, OpenAI, Qwen and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by MartLLM ([models and prices](https://martllm.com/models)).
+
+</details>
+
+<details>
+<summary><b>onomeo</b> &nbsp;·&nbsp; <code>ONOMEO_API_KEY</code></summary>
+
+Get your own key from [onomeo](https://onomeo.com/dashboard) and save it as `ONOMEO_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects onomeo and uses `https://onomeo.com/v1` for its OpenAI-compatible API to models from several vendors (DeepSeek, Anthropic, OpenAI and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek-v4.1-flash` is the default model. API usage is billed separately by onomeo ([pricing](https://onomeo.com/pricing)).
+
+</details>
 
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
-
-#### Runcrate
-
-Get your own key from the [Runcrate dashboard](https://runcrate.ai/dashboard/api-keys)
-and save it as `RUNCRATE_API_KEY` in Global Settings or `~/.incogniderc`. Restart
-Incognide after changing environment variables. Model Manager detects Runcrate and
-uses `https://api.runcrate.ai/v1` for its OpenAI-compatible API to open-weight
-models. Add the detected provider, then expand its card to load the models available
-to your key; `deepseek-ai/DeepSeek-V4.1-Flash` is the default model. API usage is
-billed separately by Runcrate ([docs](https://runcrate.ai/docs/models/overview)).
-
-#### Synap
-
-Get your own key from [Synap](https://synap402.com) and save it as `SYNAP_API_KEY`
-in Global Settings or `~/.incogniderc`. Restart Incognide after changing
-environment variables. Model Manager detects Synap and uses
-`https://synap402.com/v1` for its OpenAI-compatible API; the default model
-`synap-v1` auto-routes each request to whichever model Synap serves can
-handle it, billed at that model's price. Synap is operated by Linkrra and is
-independent of Incognide; your prompts and key go directly to Synap under its
-own terms, the same as any other cloud provider listed here. API usage is
-billed separately by Synap.
-
-#### MartLLM
-
-Get your own key from [MartLLM](https://martllm.com/signup) and save it as
-`UBERLLM_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after
-changing environment variables. Model Manager detects MartLLM and uses
-`https://api.martllm.com/v1` for its OpenAI-compatible API to models from many
-vendors (DeepSeek, Anthropic, OpenAI, Qwen and others). Add the detected provider,
-then expand its card to load the models available to your key;
-`deepseek/deepseek-v4-flash` is the default model. API usage is billed separately
-by MartLLM ([models and prices](https://martllm.com/models)).
-
-#### onomeo
-
-Get your own key from [onomeo](https://onomeo.com/dashboard) and save it as
-`ONOMEO_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after
-changing environment variables. Model Manager detects onomeo and uses
-`https://onomeo.com/v1` for its OpenAI-compatible API to models from several
-vendors (DeepSeek, Anthropic, OpenAI and others). Add the detected provider, then
-expand its card to load the models available to your key; `deepseek-v4.1-flash`
-is the default model. API usage is billed separately by onomeo
-([pricing](https://onomeo.com/pricing)).
 
 
 ### 4. Data directory

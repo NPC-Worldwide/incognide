@@ -4,9 +4,19 @@ on:
   push:
     branches:
       - main
+    # Docs-only changes (README, images it embeds) don't affect any job here, so
+    # don't burn the frontend/backend/electron matrix on them.
+    paths-ignore:
+      - '**.md'
+      - 'gh_images/**'
+      - 'docs/**'
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - 'gh_images/**'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
