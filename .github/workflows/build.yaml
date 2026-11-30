@@ -221,23 +221,81 @@ jobs:
       - name: Build Electron app (DMG + ZIP for direct distribution)
         shell: bash
         run: |
+          set -o pipefail
+
+          # Prefer App Store Connect API key auth when the secrets are present.
+          # API keys are not tied to an Apple ID's email address and are immune to
+          # account lockouts, so they survive an Apple ID email change.
+          # electron-builder gives APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD precedence
+          # over APPLE_API_KEY* (see app-builder-lib MacTargetHelper), so those
+          # must be cleared for the key path to actually be used.
+          if [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER" ]; then
+            echo "Notarizing with App Store Connect API key."
+            unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD
+          elif [ -n "$APPLE_ID" ]; then
+            if [ -z "$APPLE_APP_SPECIFIC_PASSWORD" ]; then
+              echo "::error::APPLE_ID is set but APPLE_APP_SPECIFIC_PASSWORD is empty."
+              exit 1
+            fi
+            # Print the account being used so a stale secret is visible in the log.
+            # Never print the password.
+            echo "Notarizing with Apple ID: $APPLE_ID"
+            echo "::notice::No APPLE_API_KEY* secrets set; using APPLE_ID auth instead."
+          fi
+
+          log="$(mktemp)"
+
+          # Notarization failures fall into two classes that must be handled
+          # differently:
+          #
+          #   credential (401/403, locked account, unsigned agreement, invalid
+          #     password) -> NOT transient. Retrying re-submits bad credentials,
+          #     which is what escalated a 403 "agreement missing" into a full
+          #     Apple ID lockout. Fail immediately with the fix steps.
+          #   everything else (network, 5xx, Apple outage, stapling) -> transient,
+          #     retry.
+          is_credential_failure() {
+            grep -qiE 'HTTP status code: 40[13]|Apple ID has been locked|iForgot|required agreement is missing|Invalid credentials|app-specific password' "$1"
+          }
+
           success=false
           for attempt in 1 2 3; do
             echo "Build attempt $attempt..."
-            if npm run electron:build; then
+            if npm run electron:build 2>&1 | tee "$log"; then
               success=true
               break
             fi
-            echo "Attempt $attempt failed (likely Apple notarization flake), retrying in 15s..."
+
+            if is_credential_failure "$log"; then
+              echo "::error::Notarization failed with a CREDENTIAL error, not a flake."
+              echo "::error::Not retrying: re-submitting bad credentials can extend an Apple ID lockout."
+              grep -iE 'HTTP status code: 40[13]|Apple ID has been locked|required agreement|Invalid credentials' "$log" | head -5 || true
+              echo "::error::To fix:"
+              echo "::error::  401 locked account -> unlock at https://iforgot.apple.com"
+              echo "::error::  403 agreement      -> sign the pending agreement in App Store Connect > Business"
+              echo "::error::  403/401 invalid    -> regenerate an app-specific password at https://appleid.apple.com"
+              echo "::error::Then update the APPLE_ID and APPLE_APP_SPECIFIC_PASSWORD repo secrets."
+              echo "::error::Recommended: add APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER secrets"
+              echo "::error::so notarization stops depending on the Apple ID at all."
+              exit 1
+            fi
+
+            echo "Attempt $attempt failed with a non-credential error; retrying in 15s..."
             sleep 15
           done
+
           if [ "$success" != "true" ]; then
-            echo "All 3 build attempts failed"
+            echo "::error::All 3 electron-builder attempts failed."
+            tail -60 "$log" || true
             exit 1
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_ARCH: ${{ matrix.arch }}
+          # App Store Connect API key auth (preferred; survives Apple ID email changes).
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
