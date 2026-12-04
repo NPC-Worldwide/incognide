@@ -175,6 +175,13 @@ Get your own key from [onomeo](https://onomeo.com/dashboard) and save it as `ONO
 
 </details>
 
+<details>
+<summary><b>Requesty</b> &nbsp;·&nbsp; <code>REQUESTY_API_KEY</code></summary>
+
+Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it as `REQUESTY_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Requesty and uses `https://router.requesty.ai/v1` for its OpenAI-compatible API to models from many vendors (OpenAI, Anthropic, Google, DeepSeek and others), routed to the first party providers. Add the detected provider, then expand its card to load the models available to your key; `openai/gpt-4o-mini` is the default model. For EU data residency, add a custom provider with `https://router.eu.requesty.ai/v1` and the same key. API usage is billed separately by Requesty ([docs](https://docs.requesty.ai)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 
