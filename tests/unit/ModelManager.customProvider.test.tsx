@@ -233,6 +233,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('deepseek-v4.1-flash')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured Impact Relay provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'impact_relay',
+      api_url: 'https://api.impact-relay.com/v1',
+      api_key_var: 'IMPACT_RELAY_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'deepseek-v4.1-flash-free', name: 'deepseek-v4.1-flash-free', provider: 'impact_relay' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Impact Relay');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'impact_relay',
+      baseUrl: 'https://api.impact-relay.com/v1',
+      apiKeyVar: 'IMPACT_RELAY_API_KEY',
+    }));
+    expect(await screen.findByText('deepseek-v4.1-flash-free')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);
