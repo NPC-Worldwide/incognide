@@ -175,6 +175,13 @@ Get your own key from [onomeo](https://onomeo.com/dashboard) and save it as `ONO
 
 </details>
 
+<details>
+<summary><b>Impact Relay</b> &nbsp;·&nbsp; <code>IMPACT_RELAY_API_KEY</code></summary>
+
+Get your own key from [Impact Relay](https://impact-relay.com/api-keys) and save it as `IMPACT_RELAY_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Impact Relay and uses `https://api.impact-relay.com/v1` for its OpenAI-compatible API to models from several vendors (OpenAI, Anthropic, Google, xAI and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek-v4.1-flash-free` is the default model. API usage is billed separately by Impact Relay ([models and prices](https://impact-relay.com/models)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 
