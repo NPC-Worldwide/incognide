@@ -233,6 +233,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('deepseek-v4.1-flash')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured Requesty provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'requesty',
+      api_url: 'https://router.requesty.ai/v1',
+      api_key_var: 'REQUESTY_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'openai/gpt-4o-mini', name: 'openai/gpt-4o-mini', provider: 'requesty' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Requesty');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'requesty',
+      baseUrl: 'https://router.requesty.ai/v1',
+      apiKeyVar: 'REQUESTY_API_KEY',
+    }));
+    expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);
