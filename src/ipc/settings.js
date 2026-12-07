@@ -2673,6 +2673,7 @@ function register(ctx) {
     { provider: 'uberllm', envVar: 'UBERLLM_API_KEY', baseUrl: 'https://api.martllm.com/v1', displayName: 'MartLLM' },
     { provider: 'vertex_ai', envVar: 'VERTEX_AI_API_KEY', baseUrl: 'https://{region}-aiplatform.googleapis.com', displayName: 'Google Vertex AI' },
     { provider: 'watsonx', envVar: 'WATSONX_API_KEY', baseUrl: 'https://{region}.ml.cloud.ibm.com', displayName: 'IBM Watsonx' },
+    { provider: 'worldrouter', envVar: 'WORLDROUTER_API_KEY', baseUrl: 'https://inference-api.worldrouter.ai/v1', displayName: 'WorldRouter' },
     { provider: 'xai', envVar: 'XAI_API_KEY', baseUrl: 'https://api.x.ai/v1', displayName: 'xAI' },
     { provider: 'ollama', envVar: 'OLLAMA_API_KEY', baseUrl: 'http://localhost:11434', displayName: 'Ollama' },
   ];

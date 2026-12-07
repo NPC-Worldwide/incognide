@@ -255,6 +255,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured WorldRouter provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'worldrouter',
+      api_url: 'https://inference-api.worldrouter.ai/v1',
+      api_key_var: 'WORLDROUTER_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'claude-sonnet-5-5', name: 'claude-sonnet-5-5', provider: 'worldrouter' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('WorldRouter');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'worldrouter',
+      baseUrl: 'https://inference-api.worldrouter.ai/v1',
+      apiKeyVar: 'WORLDROUTER_API_KEY',
+    }));
+    expect(await screen.findByText('claude-sonnet-5-5')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);
