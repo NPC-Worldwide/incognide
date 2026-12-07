@@ -182,6 +182,13 @@ Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it a
 
 </details>
 
+<details>
+<summary><b>WorldRouter</b> &nbsp;·&nbsp; <code>WORLDROUTER_API_KEY</code></summary>
+
+Get your own key from [WorldRouter](https://worldrouter.ai/dashboard/api-keys) and save it as `WORLDROUTER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects WorldRouter and uses `https://inference-api.worldrouter.ai/v1` for its OpenAI-compatible API to models from multiple vendors (Anthropic, OpenAI, Google, DeepSeek, Zhipu, Moonshot, MiniMax and others). Add the detected provider, then expand its card to load the models available to your key; `claude-sonnet-5-5` is the default model. API usage is billed separately on a pay-as-you-go basis by WorldRouter ([models](https://worldrouter.ai/models) · [docs](https://worldrouter.ai/docs/quickstart)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 

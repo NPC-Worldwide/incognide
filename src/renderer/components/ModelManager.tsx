@@ -36,6 +36,7 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     synap: { name: 'Synap', color: 'text-fuchsia-400', bgColor: 'bg-fuchsia-600', docsUrl: 'https://synap402.com', defaultModel: 'synap-v1' },
     together: { name: 'Together', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://docs.together.ai/docs/models', defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
     uberllm: { name: 'MartLLM', color: 'text-indigo-300', bgColor: 'bg-indigo-700', docsUrl: 'https://martllm.com/docs/quickstart', defaultModel: 'deepseek/deepseek-v4-flash' },
+    worldrouter: { name: 'WorldRouter', color: 'text-amber-300', bgColor: 'bg-amber-600', docsUrl: 'https://worldrouter.ai/docs/quickstart', defaultModel: 'claude-sonnet-5-5' },
     xai: { name: 'xAI', color: 'text-gray-300', bgColor: 'bg-gray-600', docsUrl: 'https://docs.x.ai/', defaultModel: 'grok-3' },
 };
 
