@@ -255,6 +255,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured Atlara provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'atlara',
+      api_url: 'https://api.atlara.ai/v1',
+      api_key_var: 'ATLARA_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'DeepSeek-V4.1-Flash', name: 'DeepSeek-V4.1-Flash', provider: 'atlara' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Atlara');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'atlara',
+      baseUrl: 'https://api.atlara.ai/v1',
+      apiKeyVar: 'ATLARA_API_KEY',
+    }));
+    expect(await screen.findByText('DeepSeek-V4.1-Flash')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);
