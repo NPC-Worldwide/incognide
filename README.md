@@ -182,6 +182,13 @@ Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it a
 
 </details>
 
+<details>
+<summary><b>Atlara</b> &nbsp;·&nbsp; <code>ATLARA_API_KEY</code></summary>
+
+Get your own key from [Atlara](https://cloud.atlara.ai) and save it as `ATLARA_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Atlara and uses `https://api.atlara.ai/v1`, a local-first, OpenAI-compatible API: the Atlara desktop app runs open models on your own computer, and the same API serves open models (DeepSeek, GLM, Qwen) and Claude, GPT and Gemini in the cloud with one key. Add the detected provider, then expand its card to load the models available to your key; `DeepSeek-V4.1-Flash` is the default model (model IDs are case-sensitive). API usage is billed separately by Atlara ([docs](https://cloud.atlara.ai/docs)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 
