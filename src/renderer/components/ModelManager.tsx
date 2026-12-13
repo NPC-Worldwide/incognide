@@ -23,6 +23,7 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     demonroute: { name: 'DemonRoute', color: 'text-red-400', bgColor: 'bg-red-600', docsUrl: 'https://demonroute.com/docs', defaultModel: 'hermes-3-llama-3-1-70b' },
     gemini: { name: 'Gemini', color: 'text-blue-400', bgColor: 'bg-blue-600', docsUrl: 'https://ai.google.dev/gemini-api/docs/models', defaultModel: 'gemini-2.5-flash' },
     groq: { name: 'Groq', color: 'text-orange-400', bgColor: 'bg-orange-600', docsUrl: 'https://console.groq.com/docs/models', defaultModel: 'llama-3.3-70b-versatile' },
+    impact_relay: { name: 'Impact Relay', color: 'text-rose-400', bgColor: 'bg-rose-600', docsUrl: 'https://impact-relay.com/docs', defaultModel: 'deepseek-v4.1-flash-free' },
     mistral: { name: 'Mistral', color: 'text-indigo-400', bgColor: 'bg-indigo-600', docsUrl: 'https://docs.mistral.ai/getting-started/models/models_overview/', defaultModel: 'mistral-large-latest' },
     moonshot: { name: 'Moonshot', color: 'text-pink-400', bgColor: 'bg-pink-600', docsUrl: 'https://platform.moonshot.cn/docs/intro', defaultModel: 'moonshot-v1-8k' },
     onomeo: { name: 'onomeo', color: 'text-yellow-300', bgColor: 'bg-yellow-600', docsUrl: 'https://onomeo.com/integrations', defaultModel: 'deepseek-v4.1-flash' },
