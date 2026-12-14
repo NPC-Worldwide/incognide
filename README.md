@@ -176,6 +176,9 @@ Get your own key from [onomeo](https://onomeo.com/dashboard) and save it as `ONO
 </details>
 
 <details>
+<summary><b>Impact Relay</b> &nbsp;·&nbsp; <code>IMPACT_RELAY_API_KEY</code></summary>
+
+Get your own key from [Impact Relay](https://impact-relay.com/api-keys) and save it as `IMPACT_RELAY_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Impact Relay and uses `https://api.impact-relay.com/v1` for its OpenAI-compatible API to models from several vendors (OpenAI, Anthropic, Google, xAI and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek-v4.1-flash-free` is the default model. API usage is billed separately by Impact Relay ([models and prices](https://impact-relay.com/models)).
 <summary><b>Requesty</b> &nbsp;·&nbsp; <code>REQUESTY_API_KEY</code></summary>
 
 Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it as `REQUESTY_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Requesty and uses `https://router.requesty.ai/v1` for its OpenAI-compatible API to models from many vendors (OpenAI, Anthropic, Google, DeepSeek and others), routed to the first party providers. Add the detected provider, then expand its card to load the models available to your key; `openai/gpt-4o-mini` is the default model. For EU data residency, add a custom provider with `https://router.eu.requesty.ai/v1` and the same key. API usage is billed separately by Requesty ([docs](https://docs.requesty.ai)).
@@ -186,6 +189,9 @@ Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it a
 <summary><b>Atlara</b> &nbsp;·&nbsp; <code>ATLARA_API_KEY</code></summary>
 
 Get your own key from [Atlara](https://cloud.atlara.ai) and save it as `ATLARA_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Atlara and uses `https://api.atlara.ai/v1`, a local-first, OpenAI-compatible API: the Atlara desktop app runs open models on your own computer, and the same API serves open models (DeepSeek, GLM, Qwen) and Claude, GPT and Gemini in the cloud with one key. Add the detected provider, then expand its card to load the models available to your key; `DeepSeek-V4.1-Flash` is the default model (model IDs are case-sensitive). API usage is billed separately by Atlara ([docs](https://cloud.atlara.ai/docs)).
+<summary><b>WorldRouter</b> &nbsp;·&nbsp; <code>WORLDROUTER_API_KEY</code></summary>
+
+Get your own key from [WorldRouter](https://worldrouter.ai/dashboard/api-keys) and save it as `WORLDROUTER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects WorldRouter and uses `https://inference-api.worldrouter.ai/v1` for its OpenAI-compatible API to models from multiple vendors (Anthropic, OpenAI, Google, DeepSeek, Zhipu, Moonshot, MiniMax and others). Add the detected provider, then expand its card to load the models available to your key; `claude-sonnet-5-5` is the default model. API usage is billed separately on a pay-as-you-go basis by WorldRouter ([models](https://worldrouter.ai/models) · [docs](https://worldrouter.ai/docs/quickstart)).
 
 </details>
 
