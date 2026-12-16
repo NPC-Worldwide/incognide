@@ -253,6 +253,8 @@ describe('ModelManager custom provider', () => {
       apiKeyVar: 'IMPACT_RELAY_API_KEY',
     }));
     expect(await screen.findByText('deepseek-v4.1-flash-free')).toBeInTheDocument();
+  });
+
   it('discovers models for a configured Requesty provider', async () => {
     const api = window.api as any;
     api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
