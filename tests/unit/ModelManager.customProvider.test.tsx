@@ -253,6 +253,8 @@ describe('ModelManager custom provider', () => {
       apiKeyVar: 'IMPACT_RELAY_API_KEY',
     }));
     expect(await screen.findByText('deepseek-v4.1-flash-free')).toBeInTheDocument();
+  });
+
   it('discovers models for a configured Requesty provider', async () => {
     const api = window.api as any;
     api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
@@ -295,6 +297,28 @@ describe('ModelManager custom provider', () => {
       apiKeyVar: 'WORLDROUTER_API_KEY',
     }));
     expect(await screen.findByText('claude-sonnet-5-5')).toBeInTheDocument();
+  });
+
+  it('discovers models for a configured Straitly provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'straitly',
+      api_url: 'https://api.straitly.ai/v1',
+      api_key_var: 'STRAITLY_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'openai/gpt-4o-mini', name: 'openai/gpt-4o-mini', provider: 'straitly' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Straitly');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'straitly',
+      baseUrl: 'https://api.straitly.ai/v1',
+      apiKeyVar: 'STRAITLY_API_KEY',
+    }));
+    expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
   });
 
   it('shows a custom provider added without an API key', async () => {

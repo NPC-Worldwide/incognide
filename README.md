@@ -186,6 +186,13 @@ Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it a
 </details>
 
 <details>
+<summary><b>Straitly</b> &nbsp;·&nbsp; <code>STRAITLY_API_KEY</code></summary>
+
+Get your own key from [Straitly](https://straitly.ai/app/keys) and save it as `STRAITLY_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Straitly and uses `https://api.straitly.ai/v1` for its OpenAI-compatible API to 100+ models from several vendors (Anthropic, OpenAI, Google, xAI, DeepSeek and others). Add the detected provider, then expand its card to load the models available to your key; `openai/gpt-4o-mini` is the default model. API usage is billed separately by Straitly ([models](https://straitly.ai/models) · [docs](https://straitly.ai/docs)).
+
+</details>
+
+<details>
 <summary><b>WorldRouter</b> &nbsp;·&nbsp; <code>WORLDROUTER_API_KEY</code></summary>
 
 Get your own key from [WorldRouter](https://worldrouter.ai/dashboard/api-keys) and save it as `WORLDROUTER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects WorldRouter and uses `https://inference-api.worldrouter.ai/v1` for its OpenAI-compatible API to models from multiple vendors (Anthropic, OpenAI, Google, DeepSeek, Zhipu, Moonshot, MiniMax and others). Add the detected provider, then expand its card to load the models available to your key; `claude-sonnet-5-5` is the default model. API usage is billed separately on a pay-as-you-go basis by WorldRouter ([models](https://worldrouter.ai/models) · [docs](https://worldrouter.ai/docs/quickstart)).
