@@ -213,6 +213,13 @@ Get your own key from [bf16.ai](https://bf16.ai) and save it as `BF16_API_KEY` i
 
 </details>
 
+<details>
+<summary><b>Hopscotch</b> &nbsp;·&nbsp; <code>HOPSCOTCH_API_KEY</code></summary>
+
+Get your own key from [Hopscotch](https://platform.hopscotchlabs.ai/keys) and save it as `HOPSCOTCH_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Hopscotch and uses `https://api.hopscotchlabs.ai/v1` for its OpenAI-compatible API to 500+ models from several vendors (Anthropic, Google, Moonshot, Z.ai and others). Model ids name the serving provider, such as `z-ai/glm-5.3` or `anthropic/claude-sonnet-5-5`. Add the detected provider, then expand its card to load the models available to your key; `z-ai/glm-5.3` is the default model. This entry covers chat models; Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but this entry does not set Hopscotch up for embeddings. API usage is billed separately by Hopscotch ([docs](https://docs.hopscotchlabs.ai/integrations/overview)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 

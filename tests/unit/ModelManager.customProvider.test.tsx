@@ -441,6 +441,29 @@ describe('ModelManager custom provider', () => {
     }));
   });
 
+  it('discovers models for a configured Hopscotch provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'hopscotch',
+      api_url: 'https://api.hopscotchlabs.ai/v1',
+      api_key_var: 'HOPSCOTCH_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'z-ai/glm-5.3', name: 'z-ai/glm-5.3', provider: 'hopscotch' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Hopscotch');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'hopscotch',
+      baseUrl: 'https://api.hopscotchlabs.ai/v1',
+      apiKeyVar: 'HOPSCOTCH_API_KEY',
+    }));
+    expect(await screen.findByText('z-ai/glm-5.3')).toBeInTheDocument();
+  });
+
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);
