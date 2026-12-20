@@ -2633,6 +2633,7 @@ function register(ctx) {
     { provider: 'azure', envVar: 'AZURE_API_KEY', baseUrl: 'https://{your-resource}.openai.azure.com', displayName: 'Azure OpenAI' },
     { provider: 'azure_ai', envVar: 'AZURE_AI_API_KEY', baseUrl: 'https://{your-resource}.cognitiveservices.azure.com', displayName: 'Azure AI' },
     { provider: 'bedrock', envVar: 'AWS_ACCESS_KEY_ID', baseUrl: 'https://bedrock-runtime.{region}.amazonaws.com', displayName: 'Amazon Bedrock' },
+    { provider: 'bf16', envVar: 'BF16_API_KEY', baseUrl: 'https://api.bf16.ai/v1', displayName: 'bf16.ai' },
     { provider: 'cerebras', envVar: 'CEREBRAS_API_KEY', baseUrl: 'https://api.cerebras.ai/v1', displayName: 'Cerebras' },
     { provider: 'api_route', envVar: 'API_ROUTE_API_KEY', baseUrl: 'https://global.api-route.com/v1', displayName: 'API Route' },
     { provider: 'cheapaimodel', envVar: 'CHEAPAIMODEL_API_KEY', baseUrl: 'https://api.cheapaimodel.ai/v1', displayName: 'cheapaimodel' },

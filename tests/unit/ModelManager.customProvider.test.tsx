@@ -1,8 +1,9 @@
 import React from 'react';
+import { createRequire } from 'module';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import ModelManager from '../../src/renderer/components/ModelManager';
+import ModelManager, { API_PROVIDER_META } from '../../src/renderer/components/ModelManager';
 
 // Mock lucide-react icons so tests do not need SVG support.
 vi.mock('lucide-react', () => ({
@@ -341,6 +342,103 @@ describe('ModelManager custom provider', () => {
       apiKeyVar: 'STRAITLY_API_KEY',
     }));
     expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
+  });
+
+  it('discovers models for a configured bf16.ai provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'bf16',
+      api_url: 'https://api.bf16.ai/v1',
+      api_key_var: 'BF16_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      {
+        id: 'deepseek/deepseek-v4.1-flash-uncensored',
+        name: 'deepseek/deepseek-v4.1-flash-uncensored',
+        provider: 'bf16',
+      },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('bf16.ai');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'bf16',
+      baseUrl: 'https://api.bf16.ai/v1',
+      apiKeyVar: 'BF16_API_KEY',
+    }));
+    expect(await screen.findByText('deepseek/deepseek-v4.1-flash-uncensored')).toBeInTheDocument();
+  });
+
+  it('exposes bf16.ai metadata and registers detected BF16_API_KEY provider', async () => {
+    expect(API_PROVIDER_META.bf16).toMatchObject({
+      name: 'bf16.ai',
+      docsUrl: 'https://bf16.ai/docs',
+      defaultModel: 'deepseek/deepseek-v4.1-flash-uncensored',
+    });
+
+    const nodeRequire = createRequire(import.meta.url);
+    const settings = nodeRequire('../../src/ipc/settings.js');
+    const handlers: Record<string, (...args: any[]) => Promise<any>> = {};
+    settings.register({
+      ipcMain: {
+        handle: (channel: string, fn: (...args: any[]) => Promise<any>) => {
+          handlers[channel] = fn;
+        },
+        on: () => {},
+        removeHandler: () => {},
+      },
+      log: () => {},
+    });
+
+    const knownProviders = await handlers['get-known-providers']();
+    expect(knownProviders).toContainEqual({
+      provider: 'bf16',
+      envVar: 'BF16_API_KEY',
+      baseUrl: 'https://api.bf16.ai/v1',
+      displayName: 'bf16.ai',
+    });
+
+    const prevKey = process.env.BF16_API_KEY;
+    process.env.BF16_API_KEY = 'bf16-test-key';
+    let detected: any[] = [];
+    try {
+      detected = await handlers['detect-provider-keys']();
+    } finally {
+      if (prevKey === undefined) delete process.env.BF16_API_KEY;
+      else process.env.BF16_API_KEY = prevKey;
+    }
+
+    const bf16Detected = detected.find((entry: any) => entry.provider === 'bf16');
+    expect(bf16Detected).toEqual({
+      provider: 'bf16',
+      envVar: 'BF16_API_KEY',
+      baseUrl: 'https://api.bf16.ai/v1',
+      displayName: 'bf16.ai',
+    });
+
+    const api = window.api as any;
+    api.detectProviderKeys = vi.fn().mockResolvedValue([bf16Detected]);
+    api.getProviderModels = vi.fn().mockResolvedValue({
+      models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'deepseek/deepseek-v4.1-flash-uncensored', provider: 'bf16' }],
+    });
+    api.userModelsUpdate = vi.fn().mockResolvedValue({ success: true });
+
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const bf16Label = await screen.findByText('bf16.ai');
+    const bf16Row = bf16Label.parentElement!.parentElement!;
+    expect(within(bf16Row).getByText('BF16_API_KEY')).toBeInTheDocument();
+
+    await user.click(within(bf16Row).getByRole('button', { name: /Add to models\.yaml/i }));
+    await waitFor(() => expect(api.userModelsUpdate).toHaveBeenCalledWith({
+      providerName: 'bf16',
+      models: ['deepseek/deepseek-v4.1-flash-uncensored'],
+      options: {
+        apiUrl: 'https://api.bf16.ai/v1',
+        apiKeyVar: 'BF16_API_KEY',
+      },
+    }));
   });
 
   it('shows a custom provider added without an API key', async () => {
