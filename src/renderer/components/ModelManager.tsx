@@ -16,6 +16,7 @@ const LOCAL_PROVIDERS: Record<string, any> = {
 export const API_PROVIDER_META: Record<string, { name: string; color: string; bgColor: string; docsUrl: string; defaultModel?: string }> = {
     api_route: { name: 'API Route', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://api-route.com', defaultModel: 'gpt-6.1-sol' },
     anthropic: { name: 'Anthropic', color: 'text-amber-400', bgColor: 'bg-amber-600', docsUrl: 'https://docs.anthropic.com/en/docs/about-claude/models', defaultModel: 'claude-sonnet-4' },
+    atlara: { name: 'Atlara', color: 'text-teal-300', bgColor: 'bg-teal-600', docsUrl: 'https://cloud.atlara.ai/docs', defaultModel: 'DeepSeek-V4.1-Flash' },        
     atlascloud: { name: 'Atlas Cloud', color: 'text-sky-400', bgColor: 'bg-sky-600', docsUrl: 'https://www.atlascloud.ai/docs', defaultModel: 'deepseek-ai/deepseek-v4-flash' },
     bf16: { name: 'bf16.ai', color: 'text-emerald-300', bgColor: 'bg-emerald-700', docsUrl: 'https://bf16.ai/docs', defaultModel: 'deepseek/deepseek-v4.1-flash-uncensored' },
     cheapaimodel: { name: 'cheapaimodel', color: 'text-orange-300', bgColor: 'bg-orange-500', docsUrl: 'https://cheapaimodel.ai/docs', defaultModel: 'deepseek-v4-1-flash' },
