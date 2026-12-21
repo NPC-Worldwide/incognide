@@ -213,6 +213,13 @@ Get your own key from [bf16.ai](https://bf16.ai) and save it as `BF16_API_KEY` i
 
 </details>
 
+<details>
+<summary><b>Infer</b> &nbsp;·&nbsp; <code>INFER_API_KEY</code></summary>
+
+Get your own key from [Infer](https://infer.flow7.org/app#/keys) and save it as `INFER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Infer and uses `https://infer.flow7.org/v1` for its OpenAI-compatible API to models from several labs (Anthropic, OpenAI, Google, xAI and others). Each model ID ends in the route it uses: `:low-cost`, `:balanced`, `:stable` or `:official` (for example `infer/claude-opus-5-5:low-cost`). Add the detected provider, then expand its card to load the chat models available to your key (image and video generation models are left out); `infer/gpt-6.2-sol:low-cost` is the default model. API usage is billed separately by Infer ([models and prices](https://infer.flow7.org/models) · [docs](https://infer.flow7.org/docs)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 
