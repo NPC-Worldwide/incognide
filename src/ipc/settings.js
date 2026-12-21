@@ -2646,6 +2646,7 @@ function register(ctx) {
     { provider: 'fireworks_ai', envVar: 'FIREWORKS_API_KEY', baseUrl: 'https://api.fireworks.ai/inference/v1', displayName: 'Fireworks AI' },
     { provider: 'gemini', envVar: 'GEMINI_API_KEY', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', displayName: 'Google Gemini' },
     { provider: 'groq', envVar: 'GROQ_API_KEY', baseUrl: 'https://api.groq.com/openai/v1', displayName: 'Groq' },
+    { provider: 'hopscotch', envVar: 'HOPSCOTCH_API_KEY', baseUrl: 'https://api.hopscotchlabs.ai/v1', displayName: 'Hopscotch' },
     { provider: 'hyperbolic', envVar: 'HYPERBOLIC_API_KEY', baseUrl: 'https://api.hyperbolic.xyz/v1', displayName: 'Hyperbolic' },
     { provider: 'impact_relay', envVar: 'IMPACT_RELAY_API_KEY', baseUrl: 'https://api.impact-relay.com/v1', displayName: 'Impact Relay' },
     { provider: 'mistral', envVar: 'MISTRAL_API_KEY', baseUrl: 'https://api.mistral.ai/v1', displayName: 'Mistral AI' },
