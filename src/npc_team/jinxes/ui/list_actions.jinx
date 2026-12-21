@@ -5,8 +5,9 @@ permissions:
 steps:
 - name: list_actions
   engine: incognide
-  action: list_actions
-  args: {}
-  window_id: '{{ window_id }}'
+  config:
+    action: list_actions
+    action_args: {}
+    window_id: '{{ window_id }}'
 inputs:
 - window_id

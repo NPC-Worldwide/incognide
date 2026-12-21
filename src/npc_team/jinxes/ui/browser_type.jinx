@@ -12,11 +12,12 @@ inputs:
 steps:
 - name: browser_type
   engine: incognide
-  action: browser_type
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-    selector: '{{ selector }}'
-    text: '{{ text }}'
-    clear: '{{ clear | default(true) }}'
-    submit: '{{ submit | default(false) }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_type
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+      selector: '{{ selector }}'
+      text: '{{ text }}'
+      clear: '{{ clear | default(true) }}'
+      submit: '{{ submit | default(false) }}'
+    window_id: '{{ window_id }}'

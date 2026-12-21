@@ -13,8 +13,9 @@ inputs:
 steps:
 - name: interact
   engine: incognide
-  action: interact
-  args:
-    code: '{{ code }}'
-    paneId: '{{ pane_id }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: interact
+    action_args:
+      code: '{{ code }}'
+      paneId: '{{ pane_id }}'
+    window_id: '{{ window_id }}'

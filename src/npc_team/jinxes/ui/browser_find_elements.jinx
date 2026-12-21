@@ -11,9 +11,10 @@ inputs:
 steps:
 - name: browser_find_elements
   engine: incognide
-  action: browser_find_elements
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-    selector: '{{ selector | default('''') }}'
-    maxResults: '{{ maxResults | default(50) }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_find_elements
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+      selector: '{{ selector | default('''') }}'
+      maxResults: '{{ maxResults | default(50) }}'
+    window_id: '{{ window_id }}'

@@ -15,9 +15,10 @@ inputs:
 steps:
 - name: write_pane
   engine: incognide
-  action: write_pane
-  args:
-    content: '{{ content }}'
-    paneId: '{{ pane_id }}'
-    position: '{{ position }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: write_pane
+    action_args:
+      content: '{{ content }}'
+      paneId: '{{ pane_id }}'
+      position: '{{ position }}'
+    window_id: '{{ window_id }}'

@@ -13,9 +13,10 @@ inputs:
 steps:
 - name: prompt
   engine: incognide
-  action: prompt_user
-  args:
-    message: '{{ message }}'
-    prompt_type: '{{ prompt_type }}'
-    options: '{{ options }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: prompt_user
+    action_args:
+      message: '{{ message }}'
+      prompt_type: '{{ prompt_type }}'
+      options: '{{ options }}'
+    window_id: '{{ window_id }}'

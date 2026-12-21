@@ -1,137 +1,93 @@
 jinx_name: incognide
-description: Engine jinx for Incognide studio actions. Use as engine in other jinxes to call UI actions.
+description: Internal transport for allowlisted Incognide UI actions. Use the named UI tools instead.
 permissions:
   default: allow
 inputs:
   - action
-  - window_id
+  - window_id: ""
 steps:
   - name: studio_action
     engine: python
     code: |
-      import requests, json as _json, socket
-      _action = "{{ action }}".strip()
-      _window_id = "{{ window_id }}".strip()
-      def _try_ports():
-          for p in [7337, 6337]:
-              for host in ['localhost', '127.0.0.1']:
-                  try:
-                      for res in socket.getaddrinfo(host, p, socket.AF_UNSPEC, socket.SOCK_STREAM):
-                          af, socktype, proto, canonname, sa = res
-                          s = socket.socket(af, socktype, proto)
-                          s.settimeout(2)
-                          try:
-                              s.connect(sa)
-                              s.close()
-                              return p
-                          except Exception:
-                              s.close()
-                  except Exception:
-                      pass
-          return None
-      _port = _try_ports()
-      if not _port:
-          output = 'Error: no Incognide frontend server found on localhost:7337 or localhost:6337'
-      elif not _action:
-          output = 'Error: action is required'
+      import json
+      import os
+      import socket
+      import urllib.request
+
+      transport_config = context.get('config') or {}
+      if isinstance(transport_config, dict):
+          for key, value in transport_config.items():
+              context[key] = value
+      action = str(context.get('action', '')).strip()
+      typed_arg_keys = {'index', 'maxResults', 'maxChars', 'duration', 'clear', 'submit', 'includeInteractive', 'options'}
+      allowed_actions = {
+          'open_pane', 'close_pane', 'focus_pane', 'list_panes', 'list_pane_types',
+          'list_actions', 'confirm', 'notify', 'prompt_user', 'interact', 'read_pane',
+          'write_pane', 'navigate_pane', 'browser_click', 'browser_type',
+          'get_browser_content', 'browser_screenshot', 'browser_eval', 'browser_back',
+          'browser_forward', 'get_browser_info', 'browser_find_elements', 'show_diff',
+      }
+      if action not in allowed_actions:
+          output = f"Error: unsupported Incognide action: {action or '(empty)'}"
       else:
-          _args = {}
-          if _action == 'open_pane':
-              _args = {
-                  'type': context.get('pane_type', ''),
-                  'path': context.get('content_id', ''),
-                  'position': context.get('position', 'right'),
-                  'shellType': context.get('shell_type', ''),
-              }
-          elif _action == 'close_pane':
-              _args = {'paneId': context.get('pane_id', 'active')}
-          elif _action == 'focus_pane':
-              _args = {'paneId': context.get('pane_id') or context.get('paneId', '')}
-          elif _action in ('list_panes', 'list_pane_types', 'list_actions'):
-              _args = {}
-          elif _action == 'confirm':
-              _args = {'message': context.get('message', '')}
-          elif _action == 'notify':
-              _args = {
-                  'message': context.get('message', ''),
-                  'type': context.get('type', 'info'),
-                  'duration': context.get('duration', 3000),
-              }
-          elif _action == 'prompt_user':
-              _args = {
-                  'message': context.get('message', ''),
-                  'prompt_type': context.get('prompt_type', 'choices'),
-                  'options': context.get('options', '[]'),
-              }
-          elif _action == 'interact':
-              _args = {
-                  'code': context.get('code', ''),
-                  'paneId': context.get('pane_id', 'active'),
-              }
-          elif _action == 'read_pane':
-              _args = {'paneId': context.get('pane_id', 'active')}
-          elif _action == 'write_pane':
-              _args = {
-                  'content': context.get('content', ''),
-                  'paneId': context.get('pane_id', 'active'),
-                  'position': context.get('position', 'replace'),
-              }
-          elif _action == 'navigate_pane':
-              _args = {
-                  'target': context.get('target') or context.get('url', ''),
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-              }
-          elif _action == 'browser_click':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-                  'selector': context.get('selector', ''),
-                  'text': context.get('text', ''),
-                  'index': context.get('index', 0),
-              }
-          elif _action == 'browser_type':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-                  'selector': context.get('selector', ''),
-                  'text': context.get('text', ''),
-                  'clear': context.get('clear', True),
-                  'submit': context.get('submit', False),
-              }
-          elif _action == 'get_browser_content':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-                  'maxChars': context.get('maxChars', 100000),
-                  'includeInteractive': context.get('includeInteractive', True),
-              }
-          elif _action == 'browser_screenshot':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-              }
-          elif _action == 'browser_eval':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-                  'code': context.get('code', ''),
-              }
-          elif _action == 'browser_back':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-              }
-          elif _action == 'browser_forward':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-              }
-          elif _action == 'get_browser_info':
-              _args = {
-                  'paneId': context.get('pane_id') or context.get('paneId', 'active'),
-              }
-          try:
-              _url = f'http://localhost:{_port}/api/studio/action'
-              _payload = {'action': _action, 'args': _args}
-              if _window_id:
-                  _payload['window_id'] = _window_id
-              _r = requests.post(_url, json=_payload, timeout=60)
-              _res = _r.json()
-              output = _json.dumps(_res, indent=2)
-              context['action_result'] = _res
-              context['frontend_port'] = _port
-          except Exception as _e:
-              output = f"Error calling Incognide action '{_action}': {_e}"
+          configured_port = os.environ.get('INCOGNIDE_FRONTEND_PORT')
+          if configured_port:
+              ports = [int(configured_port)]
+          elif os.environ.get('NODE_ENV') == 'development':
+              ports = [7337, 6337]
+          else:
+              ports = [6337, 7337]
+          port = None
+          for candidate in ports:
+              try:
+                  with socket.create_connection(('127.0.0.1', candidate), timeout=2):
+                      port = candidate
+                      break
+              except OSError:
+                  continue
+          if port is None:
+              output = f"Error: no Incognide frontend found on ports {ports}"
+          else:
+              action_args = context.get('action_args')
+              if not isinstance(action_args, dict):
+                  action_args = {}
+              action_args = dict(action_args)
+              for key in typed_arg_keys.intersection(action_args):
+                  raw_value = action_args[key]
+                  if isinstance(raw_value, (bool, int, float, list, dict)) or raw_value is None:
+                      continue
+                  if isinstance(raw_value, str):
+                      normalized = raw_value.strip()
+                      if normalized.lower() == 'true':
+                          action_args[key] = True
+                      elif normalized.lower() == 'false':
+                          action_args[key] = False
+                      else:
+                          try:
+                              action_args[key] = json.loads(normalized)
+                          except (TypeError, ValueError):
+                              if key == 'options' and normalized.startswith('[') and normalized.endswith(']'):
+                                  try:
+                                      import ast
+                                      parsed_options = ast.literal_eval(normalized)
+                                      if isinstance(parsed_options, list):
+                                          action_args[key] = parsed_options
+                                  except (ValueError, SyntaxError):
+                                      pass
+              payload = {'action': action, 'args': action_args}
+              window_id = str(context.get('window_id', '') or '').strip()
+              if window_id:
+                  payload['window_id'] = window_id
+              try:
+                  request = urllib.request.Request(
+                      f'http://127.0.0.1:{port}/api/studio/action',
+                      data=json.dumps(payload).encode('utf-8'),
+                      headers={'Content-Type': 'application/json'},
+                  )
+                  with urllib.request.urlopen(request, timeout=60) as response:
+                      result = json.loads(response.read().decode('utf-8'))
+                  output = json.dumps(result, indent=2)
+                  context['action_result'] = result
+                  context['frontend_port'] = port
+              except Exception as e:
+                  output = f"Error calling Incognide action '{action}': {e}"

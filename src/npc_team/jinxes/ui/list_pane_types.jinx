@@ -5,8 +5,9 @@ permissions:
 steps:
 - name: list_pane_types
   engine: incognide
-  action: list_pane_types
-  args: {}
-  window_id: '{{ window_id }}'
+  config:
+    action: list_pane_types
+    action_args: {}
+    window_id: '{{ window_id }}'
 inputs:
 - window_id

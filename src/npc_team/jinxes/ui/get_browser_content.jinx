@@ -11,9 +11,10 @@ inputs:
 steps:
 - name: get_browser_content
   engine: incognide
-  action: get_browser_content
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-    maxChars: '{{ maxChars | default(100000) }}'
-    includeInteractive: '{{ includeInteractive | default(true) }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: get_browser_content
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+      maxChars: '{{ maxChars | default(100000) }}'
+      includeInteractive: '{{ includeInteractive | default(true) }}'
+    window_id: '{{ window_id }}'

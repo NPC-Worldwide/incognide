@@ -11,10 +11,11 @@ inputs:
 steps:
 - name: browser_click
   engine: incognide
-  action: browser_click
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-    selector: '{{ selector | default('''') }}'
-    text: '{{ text | default('''') }}'
-    index: '{{ index | default(0) }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_click
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+      selector: '{{ selector | default('''') }}'
+      text: '{{ text | default('''') }}'
+      index: '{{ index | default(0) }}'
+    window_id: '{{ window_id }}'
