@@ -36,7 +36,7 @@ const PANE_COMMANDS: PaneCommand[] = [
     { id: 'help', label: 'Help', aliases: ['/help'], icon: '❓', category: 'pane' },
     { id: 'team:npcs', label: 'Team: NPCs', aliases: ['/npcs', '/npc'], icon: '👤', category: 'team' },
     { id: 'team:context', label: 'Team: Context', aliases: ['/context', '/ctx'], icon: '📋', category: 'team' },
-    { id: 'team:jinxes', label: 'Team: Jinxes', aliases: ['/jinxes', '/jinx'], icon: '🔧', category: 'team' },
+    { id: 'team:jinxes', label: 'Team: Tools', aliases: ['/jinxes', '/jinx', '/tools'], icon: '🔧', category: 'team' },
     { id: 'team:memory', label: 'Team: Memory', aliases: ['/memory', '/mem'], icon: '🧠', category: 'team' },
     { id: 'team:knowledge', label: 'Team: Knowledge', aliases: ['/knowledge', '/kg'], icon: '🔗', category: 'team' },
     { id: 'team:cron', label: 'Team: Cron', aliases: ['/cron', '/jobs'], icon: '⏰', category: 'team' },

@@ -430,11 +430,12 @@ function register(ctx) {
 
     if (!currentPath) {
         log('Error: getAvailableModels called without currentPath');
-        return { models: [], error: 'Current path is required to fetch models.' };
+        return { models: [], error: 'Current path is required to fetch models.', provider_statuses: {} };
     }
 
     let backendModels = [];
     let backendError = null;
+    const provider_statuses = {};
 
     let registeredTeamPaths = [];
     try {
@@ -502,14 +503,15 @@ function register(ctx) {
               provider: cpName,
               base_url: cfg.base_url,
               api_key_var: cfg.api_key_var,
-              // OpenAI-compatible /models often advertises the window; keep it so the
-              // context meter has a denominator for custom providers too.
               context_length: m.context_length ?? m.max_input_tokens ?? null,
             }));
             customProviderModels.push(...cpModels);
             log(`[getAvailableModels] ${cpName}: fetched ${cpModels.length} models`);
+          } else {
+            provider_statuses[cpName] = `HTTP ${cpResponse.status}`;
           }
         } catch (cpErr) {
+          provider_statuses[cpName] = cpErr.message || String(cpErr);
           log(`[getAvailableModels] ${cpName} model fetch failed:`, cpErr.message);
         }
       }
@@ -565,6 +567,7 @@ function register(ctx) {
               });
             }
           } catch (provErr) {
+            provider_statuses[pKey] = provErr.message || String(provErr);
             log(`[getAvailableModels] scan failed for user provider ${pKey}:`, provErr.message);
           }
         }
@@ -585,11 +588,12 @@ function register(ctx) {
       allModels.push(m);
     }
 
+    if (backendError) provider_statuses['backend'] = backendError;
     if (allModels.length === 0 && backendError) {
-        return { models: [], error: backendError };
+        return { models: [], error: backendError, provider_statuses };
     }
 
-    return { models: allModels };
+    return { models: allModels, provider_statuses };
   });
 
   function findApiKeyInShellConfigs(apiKeyVar) {

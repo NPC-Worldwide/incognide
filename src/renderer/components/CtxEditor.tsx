@@ -68,6 +68,7 @@ const CtxEditor = ({ isOpen, onClose, teamPath, embedded = false, onOpenDatabase
     const [providerScan, setProviderScan] = useState<Record<number, { loading: boolean; error?: string; models?: string[]; open: boolean }>>({});
     const [availableModels, setAvailableModels] = useState<any[]>([]);
     const [modelsLoading, setModelsLoading] = useState(false);
+    const [providerStatuses, setProviderStatuses] = useState<Record<string, string>>({});
     // Providers from ~/.incognide/models.yaml. Loaded here as well as via the prop
     // because TeamManagement renders CtxEditor without userModelsProviders.
     const [localUserProviders, setLocalUserProviders] = useState<any[]>([]);
@@ -215,6 +216,7 @@ const CtxEditor = ({ isOpen, onClose, teamPath, embedded = false, onOpenDatabase
             const response = await (window as any).api.getAvailableModels(teamPath);
             const models = Array.isArray(response) ? response : response?.models || [];
             setAvailableModels(models);
+            if (response?.provider_statuses) setProviderStatuses(response.provider_statuses);
         } catch {
             setAvailableModels([]);
         } finally {
@@ -592,7 +594,7 @@ const CtxEditor = ({ isOpen, onClose, teamPath, embedded = false, onOpenDatabase
                             <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500" />
                             <input
                                 type="text"
-                                placeholder="Search jinxes..."
+                                placeholder="Search tools..."
                                 className="w-full theme-input pl-7 pr-2 py-1.5 rounded text-xs"
                                 value={jinxDropdownSearch}
                                 onChange={(e) => {
@@ -911,6 +913,17 @@ const CtxEditor = ({ isOpen, onClose, teamPath, embedded = false, onOpenDatabase
                                 reloadUserModelsConfig?.();
                             }}
                         />
+                        {Object.keys(providerStatuses).length > 0 && (
+                            <div className="mt-2 text-xs bg-red-900/20 border border-red-500/30 rounded p-2 space-y-1">
+                                <p className="font-semibold text-red-400">Provider Warnings</p>
+                                {Object.entries(providerStatuses).map(([prov, err]) => (
+                                    <div key={prov} className="flex justify-between gap-2">
+                                        <span className="capitalize flex-shrink-0">{prov}</span>
+                                        <span className="text-red-300 font-mono truncate" title={err}>{err}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                     <div>
                         <label className="block text-sm theme-text-secondary mb-1">Default Provider</label>
