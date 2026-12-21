@@ -9,8 +9,9 @@ inputs:
 steps:
 - name: show_diff
   engine: incognide
-  action: show_diff
-  args:
-    original: '{{ original }}'
-    modified: '{{ modified }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: show_diff
+    action_args:
+      original: '{{ original }}'
+      modified: '{{ modified }}'
+    window_id: '{{ window_id }}'

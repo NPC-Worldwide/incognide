@@ -9,8 +9,9 @@ inputs:
 steps:
 - name: browser_eval
   engine: incognide
-  action: browser_eval
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-    code: '{{ code }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_eval
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+      code: '{{ code }}'
+    window_id: '{{ window_id }}'

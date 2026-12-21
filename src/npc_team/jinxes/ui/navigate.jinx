@@ -12,8 +12,9 @@ inputs:
 steps:
 - name: navigate
   engine: incognide
-  action: navigate_pane
-  args:
-    target: '{{ target }}'
-    paneId: '{{ pane_id }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: navigate_pane
+    action_args:
+      target: '{{ target }}'
+      paneId: '{{ pane_id }}'
+    window_id: '{{ window_id }}'

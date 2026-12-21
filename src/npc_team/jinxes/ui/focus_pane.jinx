@@ -8,7 +8,8 @@ inputs:
 steps:
 - name: focus_pane
   engine: incognide
-  action: focus_pane
-  args:
-    paneId: '{{ paneId }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: focus_pane
+    action_args:
+      paneId: '{{ paneId }}'
+    window_id: '{{ window_id }}'
