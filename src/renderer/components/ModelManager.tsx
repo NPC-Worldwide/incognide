@@ -15,6 +15,7 @@ const LOCAL_PROVIDERS: Record<string, any> = {
 
 export const API_PROVIDER_META: Record<string, { name: string; color: string; bgColor: string; docsUrl: string; defaultModel?: string }> = {
     api_route: { name: 'API Route', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://api-route.com', defaultModel: 'gpt-6.1-sol' },
+    aigrow: { name: 'AIGROW', color: 'text-violet-300', bgColor: 'bg-violet-600', docsUrl: 'https://aigrow.gg/ai-api/guide', defaultModel: 'claude-haiku-5.5' },
     anthropic: { name: 'Anthropic', color: 'text-amber-400', bgColor: 'bg-amber-600', docsUrl: 'https://docs.anthropic.com/en/docs/about-claude/models', defaultModel: 'claude-sonnet-4' },
     atlara: { name: 'Atlara', color: 'text-teal-300', bgColor: 'bg-teal-600', docsUrl: 'https://cloud.atlara.ai/docs', defaultModel: 'DeepSeek-V4.1-Flash' },        
     atlascloud: { name: 'Atlas Cloud', color: 'text-sky-400', bgColor: 'bg-sky-600', docsUrl: 'https://www.atlascloud.ai/docs', defaultModel: 'deepseek-ai/deepseek-v4-flash' },
