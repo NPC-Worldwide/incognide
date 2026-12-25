@@ -41,6 +41,19 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
           return;
         }
 
+        if (req.url === '/v1/trustedrouter/models') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            object: 'list',
+            data: [
+              { id: 'deepseek/deepseek-v4-flash', name: 'DeepSeek: DeepSeek V4 Flash 0423', trustedrouter: { supports_chat: true } },
+              { id: 'mistralai/mistral-embed', name: 'mistral-embed-2312', trustedrouter: { supports_chat: false, supports_embeddings: true } },
+              { id: 'z-ai/glm-5.4', name: 'Z.ai: GLM 5.4', trustedrouter: { supports_chat: true } },
+            ],
+          }));
+          return;
+        }
+
         res.writeHead(404);
         res.end('Not found');
       });
@@ -101,6 +114,20 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
     expect(result.models).toHaveLength(1);
     expect(result.models![0].id).toBe('authed-model-1');
     expect(lastRequest?.headers?.authorization).toBe('Bearer super-secret-key');
+  });
+
+  it('keeps only TrustedRouter chat models and names them by id', async () => {
+    const result = await fetchProviderModels({
+      provider: 'trustedrouter',
+      baseUrl: `${baseUrl}/trustedrouter`,
+      apiKeyVar: '',
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.models).toEqual([
+      { id: 'deepseek/deepseek-v4-flash', name: 'deepseek/deepseek-v4-flash', provider: 'trustedrouter' },
+      { id: 'z-ai/glm-5.4', name: 'z-ai/glm-5.4', provider: 'trustedrouter' },
+    ]);
   });
 
   it('returns an error when the custom endpoint rejects the request', async () => {
