@@ -2390,18 +2390,19 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
 
   if (baseUrl) {
     try {
+      const isTrustedRouter = normalizedProvider === 'trustedrouter';
       const cleanUrl = String(baseUrl).replace(/\/+$/, '');
       const modelsUrl = cleanUrl.endsWith('/models') ? cleanUrl : `${cleanUrl}/models`;
       const apiKey = apiKeyVar ? (process.env[apiKeyVar] || '') : '';
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+      if (isTrustedRouter) headers['X-Title'] = 'Incognide';
       const res = await fetch(modelsUrl, {
         headers,
         signal: AbortSignal.timeout(10000),
       });
       if (res.ok) {
         const data = await res.json();
-        const isTrustedRouter = normalizedProvider === 'trustedrouter';
         const allModels = data.data || data.models || [];
         // TrustedRouter's list also has embedding, image and audio models.
         const sourceList = isTrustedRouter

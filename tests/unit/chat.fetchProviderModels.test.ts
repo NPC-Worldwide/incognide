@@ -96,6 +96,7 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
 
     expect(lastRequest?.url).toBe('/v1/models');
     expect(lastRequest?.headers?.authorization).toBeUndefined();
+    expect(lastRequest?.headers?.['x-title']).toBeUndefined();
   });
 
   it('sends the API key when apiKeyVar is set and resolved from env', async () => {
@@ -128,6 +129,7 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
       { id: 'deepseek/deepseek-v4-flash', name: 'deepseek/deepseek-v4-flash', provider: 'trustedrouter' },
       { id: 'z-ai/glm-5.4', name: 'z-ai/glm-5.4', provider: 'trustedrouter' },
     ]);
+    expect(lastRequest?.headers?.['x-title']).toBe('Incognide');
   });
 
   it('returns an error when the custom endpoint rejects the request', async () => {
