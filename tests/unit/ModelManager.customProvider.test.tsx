@@ -441,6 +441,28 @@ describe('ModelManager custom provider', () => {
     }));
   });
 
+  it('discovers models for a configured TrustedRouter provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'trustedrouter',
+      api_url: 'https://api.trustedrouter.com/v1',
+      api_key_var: 'TRUSTEDROUTER_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'deepseek/deepseek-v4-flash', name: 'deepseek/deepseek-v4-flash', provider: 'trustedrouter' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('TrustedRouter');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'trustedrouter',
+      baseUrl: 'https://api.trustedrouter.com/v1',
+      apiKeyVar: 'TRUSTEDROUTER_API_KEY',
+    }));
+    expect(await screen.findByText('deepseek/deepseek-v4-flash')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);

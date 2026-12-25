@@ -213,6 +213,13 @@ Get your own key from [bf16.ai](https://bf16.ai) and save it as `BF16_API_KEY` i
 
 </details>
 
+<details>
+<summary><b>TrustedRouter</b> &nbsp;·&nbsp; <code>TRUSTEDROUTER_API_KEY</code></summary>
+
+Get your own key from [TrustedRouter](https://trustedrouter.com/console/api-keys?utm_source=incognide) and save it as `TRUSTEDROUTER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects TrustedRouter and uses `https://api.trustedrouter.com/v1` for its OpenAI-compatible API to models from many vendors (Anthropic, OpenAI, Google, xAI, DeepSeek, Qwen, Moonshot, Z.ai, Mistral, Meta, MiniMax and others). Add the detected provider, then expand its card to load the live chat model list; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by TrustedRouter ([models](https://api.trustedrouter.com/v1/models) · [docs](https://trustedrouter.com/docs?utm_source=incognide)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 
