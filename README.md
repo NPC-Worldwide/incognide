@@ -164,7 +164,7 @@ Get your own key from [Synap](https://synap402.com) and save it as `SYNAP_API_KE
 <details>
 <summary><b>MartLLM</b> &nbsp;·&nbsp; <code>UBERLLM_API_KEY</code></summary>
 
-Get your own key from [MartLLM](https://martllm.com/signup) and save it as `UBERLLM_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects MartLLM and uses `https://api.martllm.com/v1` for its OpenAI-compatible API to models from many vendors (DeepSeek, Anthropic, OpenAI, Qwen and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by MartLLM ([models and prices](https://martllm.com/models)).
+Get your own key from [MartLLM](https://martllm.com/signup?ref=agent:incognide) and save it as `UBERLLM_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects MartLLM and uses `https://api.martllm.com/v1` for its OpenAI-compatible API to models from many vendors (DeepSeek, Google, Qwen, Mistral and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by MartLLM ([models and prices](https://martllm.com/models)).
 
 </details>
 
