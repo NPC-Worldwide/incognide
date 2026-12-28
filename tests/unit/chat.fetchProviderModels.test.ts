@@ -41,11 +41,15 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
           return;
         }
 
+        if (req.url === '/v1/trustedrouter/models') {
         if (req.url === '/infer/v1/models') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
             object: 'list',
             data: [
+              { id: 'deepseek/deepseek-v4-flash', name: 'DeepSeek: DeepSeek V4 Flash 0423', trustedrouter: { supports_chat: true } },
+              { id: 'mistralai/mistral-embed', name: 'mistral-embed-2312', trustedrouter: { supports_chat: false, supports_embeddings: true } },
+              { id: 'z-ai/glm-5.4', name: 'Z.ai: GLM 5.4', trustedrouter: { supports_chat: true } },
               { id: 'infer/gpt-6.2-sol:low-cost', object: 'model', owned_by: 'infer', relay: { kind: 'chat' } },
               { id: 'infer/claude-opus-5-5:low-cost', object: 'model', owned_by: 'infer', relay: { kind: 'chat' } },
               { id: 'infer/example-image:official', object: 'model', owned_by: 'infer', relay: { kind: 'image_generation' } },
@@ -97,6 +101,7 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
 
     expect(lastRequest?.url).toBe('/v1/models');
     expect(lastRequest?.headers?.authorization).toBeUndefined();
+    expect(lastRequest?.headers?.['x-title']).toBeUndefined();
   });
 
   it('sends the API key when apiKeyVar is set and resolved from env', async () => {
@@ -117,6 +122,10 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
     expect(lastRequest?.headers?.authorization).toBe('Bearer super-secret-key');
   });
 
+  it('keeps only TrustedRouter chat models and names them by id', async () => {
+    const result = await fetchProviderModels({
+      provider: 'trustedrouter',
+      baseUrl: `${baseUrl}/trustedrouter`,
   it('leaves Infer image and video generation models out of the chat list', async () => {
     const inferBaseUrl = baseUrl.replace('/v1', '/infer/v1');
 
@@ -127,6 +136,11 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
     });
 
     expect(result.error).toBeUndefined();
+    expect(result.models).toEqual([
+      { id: 'deepseek/deepseek-v4-flash', name: 'deepseek/deepseek-v4-flash', provider: 'trustedrouter' },
+      { id: 'z-ai/glm-5.4', name: 'z-ai/glm-5.4', provider: 'trustedrouter' },
+    ]);
+    expect(lastRequest?.headers?.['x-title']).toBe('Incognide');
     expect(result.models!.map((m) => m.id)).toEqual([
       'infer/gpt-6.2-sol:low-cost',
       'infer/claude-opus-5-5:low-cost',
