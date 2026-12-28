@@ -8,7 +8,8 @@ inputs:
 steps:
 - name: browser_back
   engine: incognide
-  action: browser_back
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_back
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+    window_id: '{{ window_id }}'

@@ -2402,7 +2402,12 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
       if (res.ok) {
         const data = await res.json();
         const sourceList = data.data || data.models || [];
-        const models = sourceList.map((m) => ({
+        // Infer's /models also lists image and video generation models
+        // (relay.kind ending in _generation), which cannot answer chat.
+        const chatList = normalizedProvider === 'infer'
+          ? sourceList.filter((m) => !String(m?.relay?.kind || '').endsWith('_generation'))
+          : sourceList;
+        const models = chatList.map((m) => ({
           id: m.id || m.name || m,
           name: m.name || m.id || m,
           provider: normalizedProvider,

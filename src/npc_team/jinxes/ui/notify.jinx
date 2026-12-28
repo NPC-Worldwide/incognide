@@ -11,9 +11,10 @@ inputs:
 steps:
 - name: notify
   engine: incognide
-  action: notify
-  args:
-    message: '{{ message }}'
-    type: '{{ type }}'
-    duration: '{{ duration }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: notify
+    action_args:
+      message: '{{ message }}'
+      type: '{{ type }}'
+      duration: '{{ duration }}'
+    window_id: '{{ window_id }}'

@@ -12,7 +12,8 @@ inputs:
 steps:
 - name: read_pane
   engine: incognide
-  action: read_pane
-  args:
-    paneId: '{{ pane_id }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: read_pane
+    action_args:
+      paneId: '{{ pane_id }}'
+    window_id: '{{ window_id }}'
