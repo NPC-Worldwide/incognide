@@ -26,6 +26,7 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     demonroute: { name: 'DemonRoute', color: 'text-red-400', bgColor: 'bg-red-600', docsUrl: 'https://demonroute.com/docs', defaultModel: 'hermes-3-llama-3-1-70b' },
     gemini: { name: 'Gemini', color: 'text-blue-400', bgColor: 'bg-blue-600', docsUrl: 'https://ai.google.dev/gemini-api/docs/models', defaultModel: 'gemini-2.5-flash' },
     groq: { name: 'Groq', color: 'text-orange-400', bgColor: 'bg-orange-600', docsUrl: 'https://console.groq.com/docs/models', defaultModel: 'llama-3.3-70b-versatile' },
+    hopscotch: { name: 'Hopscotch', color: 'text-lime-300', bgColor: 'bg-lime-700', docsUrl: 'https://docs.hopscotchlabs.ai/integrations/overview', defaultModel: 'z-ai/glm-5.3' },
     impact_relay: { name: 'Impact Relay', color: 'text-rose-400', bgColor: 'bg-rose-600', docsUrl: 'https://impact-relay.com/docs', defaultModel: 'deepseek-v4.1-flash-free' },
     infer: { name: 'Infer', color: 'text-sky-300', bgColor: 'bg-sky-700', docsUrl: 'https://infer.flow7.org/docs', defaultModel: 'infer/gpt-6.2-sol:low-cost' },
     mistral: { name: 'Mistral', color: 'text-indigo-400', bgColor: 'bg-indigo-600', docsUrl: 'https://docs.mistral.ai/getting-started/models/models_overview/', defaultModel: 'mistral-large-latest' },
