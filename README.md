@@ -186,6 +186,13 @@ Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it a
 </details>
 
 <details>
+<summary><b>AIGROW</b> &nbsp;·&nbsp; <code>AIGROW_API_KEY</code></summary>
+
+Get your own key from [AIGROW](https://aigrow.gg/dashboard/api) and save it as `AIGROW_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects AIGROW and uses `https://aigrow.gg/v1`, an OpenAI-compatible API to Claude, GPT, Gemini, Grok, Qwen and Kimi models from an independent reseller. Add the detected provider, then expand its card to load the models; `claude-haiku-5.5` is the default model. API usage is prepaid, with no free tier, and billed separately by AIGROW ([docs](https://aigrow.gg/ai-api/guide)).
+
+</details>
+
+<details>
 <summary><b>Atlara</b> &nbsp;·&nbsp; <code>ATLARA_API_KEY</code></summary>
 
 Get your own key from [Atlara](https://cloud.atlara.ai) and save it as `ATLARA_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Atlara and uses `https://api.atlara.ai/v1`, a local-first, OpenAI-compatible API: the Atlara desktop app runs open models on your own computer, and the same API serves open models (DeepSeek, GLM, Qwen) and Claude, GPT and Gemini in the cloud with one key. Add the detected provider, then expand its card to load the models available to your key; `DeepSeek-V4.1-Flash` is the default model (model IDs are case-sensitive). API usage is billed separately by Atlara ([docs](https://cloud.atlara.ai/docs)).

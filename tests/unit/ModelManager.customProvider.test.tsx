@@ -278,6 +278,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured AIGROW provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'aigrow',
+      api_url: 'https://aigrow.gg/v1',
+      api_key_var: 'AIGROW_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'claude-haiku-5.5', name: 'claude-haiku-5.5', provider: 'aigrow' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('AIGROW');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'aigrow',
+      baseUrl: 'https://aigrow.gg/v1',
+      apiKeyVar: 'AIGROW_API_KEY',
+    }));
+    expect(await screen.findByText('claude-haiku-5.5')).toBeInTheDocument();
+  });
+
   it('discovers models for a configured Atlara provider', async () => {
     const api = window.api as any;
     api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
