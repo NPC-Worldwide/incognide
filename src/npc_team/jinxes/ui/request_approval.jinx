@@ -8,7 +8,8 @@ inputs:
 steps:
 - name: request_approval
   engine: incognide
-  action: confirm
-  args:
-    message: '{{ message }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: confirm
+    action_args:
+      message: '{{ message }}'
+    window_id: '{{ window_id }}'

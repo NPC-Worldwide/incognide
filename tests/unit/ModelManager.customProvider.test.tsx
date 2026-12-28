@@ -278,6 +278,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('openai/gpt-4o-mini')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured AIGROW provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'aigrow',
+      api_url: 'https://aigrow.gg/v1',
+      api_key_var: 'AIGROW_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'claude-haiku-5.5', name: 'claude-haiku-5.5', provider: 'aigrow' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('AIGROW');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'aigrow',
+      baseUrl: 'https://aigrow.gg/v1',
+      apiKeyVar: 'AIGROW_API_KEY',
+    }));
+    expect(await screen.findByText('claude-haiku-5.5')).toBeInTheDocument();
+  });
+
   it('discovers models for a configured Atlara provider', async () => {
     const api = window.api as any;
     api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
@@ -461,6 +483,156 @@ describe('ModelManager custom provider', () => {
       apiKeyVar: 'TRUSTEDROUTER_API_KEY',
     }));
     expect(await screen.findByText('deepseek/deepseek-v4-flash')).toBeInTheDocument();
+  it('discovers models for a configured Hopscotch provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'hopscotch',
+      api_url: 'https://api.hopscotchlabs.ai/v1',
+      api_key_var: 'HOPSCOTCH_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'z-ai/glm-5.3', name: 'z-ai/glm-5.3', provider: 'hopscotch' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Hopscotch');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'hopscotch',
+      baseUrl: 'https://api.hopscotchlabs.ai/v1',
+      apiKeyVar: 'HOPSCOTCH_API_KEY',
+    }));
+    expect(await screen.findByText('z-ai/glm-5.3')).toBeInTheDocument();
+  });
+
+  it('exposes Hopscotch metadata and registers detected HOPSCOTCH_API_KEY provider', async () => {
+    expect(API_PROVIDER_META.hopscotch).toMatchObject({
+      name: 'Hopscotch',
+      docsUrl: 'https://docs.hopscotchlabs.ai/integrations/overview',
+      defaultModel: 'z-ai/glm-5.3',
+  it('discovers models for a configured Infer provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'infer',
+      api_url: 'https://infer.flow7.org/v1',
+      api_key_var: 'INFER_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'infer/gpt-6.2-sol:low-cost', name: 'infer/gpt-6.2-sol:low-cost', provider: 'infer' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Infer');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'infer',
+      baseUrl: 'https://infer.flow7.org/v1',
+      apiKeyVar: 'INFER_API_KEY',
+    }));
+    expect(await screen.findByText('infer/gpt-6.2-sol:low-cost')).toBeInTheDocument();
+  });
+
+  it('exposes Infer metadata and registers detected INFER_API_KEY provider', async () => {
+    expect(API_PROVIDER_META.infer).toMatchObject({
+      name: 'Infer',
+      docsUrl: 'https://infer.flow7.org/docs',
+      defaultModel: 'infer/gpt-6.2-sol:low-cost',
+    });
+
+    const nodeRequire = createRequire(import.meta.url);
+    const settings = nodeRequire('../../src/ipc/settings.js');
+    const handlers: Record<string, (...args: any[]) => Promise<any>> = {};
+    settings.register({
+      ipcMain: {
+        handle: (channel: string, fn: (...args: any[]) => Promise<any>) => {
+          handlers[channel] = fn;
+        },
+        on: () => {},
+        removeHandler: () => {},
+      },
+      log: () => {},
+    });
+
+    const knownProviders = await handlers['get-known-providers']();
+    expect(knownProviders).toContainEqual({
+      provider: 'hopscotch',
+      envVar: 'HOPSCOTCH_API_KEY',
+      baseUrl: 'https://api.hopscotchlabs.ai/v1',
+      displayName: 'Hopscotch',
+    });
+
+    const prevKey = process.env.HOPSCOTCH_API_KEY;
+    process.env.HOPSCOTCH_API_KEY = 'hopscotch-test-key';
+    const expected = {
+      provider: 'infer',
+      envVar: 'INFER_API_KEY',
+      baseUrl: 'https://infer.flow7.org/v1',
+      displayName: 'Infer',
+    };
+    const knownProviders = await handlers['get-known-providers']();
+    expect(knownProviders).toContainEqual(expected);
+
+    const prevKey = process.env.INFER_API_KEY;
+    process.env.INFER_API_KEY = 'infer-test-key';
+    let detected: any[] = [];
+    try {
+      detected = await handlers['detect-provider-keys']();
+    } finally {
+      if (prevKey === undefined) delete process.env.HOPSCOTCH_API_KEY;
+      else process.env.HOPSCOTCH_API_KEY = prevKey;
+    }
+
+    const hopscotchDetected = detected.find((entry: any) => entry.provider === 'hopscotch');
+    expect(hopscotchDetected).toEqual({
+      provider: 'hopscotch',
+      envVar: 'HOPSCOTCH_API_KEY',
+      baseUrl: 'https://api.hopscotchlabs.ai/v1',
+      displayName: 'Hopscotch',
+    });
+
+    const api = window.api as any;
+    api.detectProviderKeys = vi.fn().mockResolvedValue([hopscotchDetected]);
+    api.getProviderModels = vi.fn().mockResolvedValue({
+      models: [{ id: 'z-ai/glm-5.3', name: 'z-ai/glm-5.3', provider: 'hopscotch' }],
+      if (prevKey === undefined) delete process.env.INFER_API_KEY;
+      else process.env.INFER_API_KEY = prevKey;
+    }
+    const inferDetected = detected.find((entry: any) => entry.provider === 'infer');
+    expect(inferDetected).toEqual(expected);
+
+    const api = window.api as any;
+    api.detectProviderKeys = vi.fn().mockResolvedValue([inferDetected]);
+    api.getProviderModels = vi.fn().mockResolvedValue({
+      models: [{ id: 'infer/gpt-6.2-sol:low-cost', name: 'infer/gpt-6.2-sol:low-cost', provider: 'infer' }],
+    });
+    api.userModelsUpdate = vi.fn().mockResolvedValue({ success: true });
+
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const hopscotchLabel = await screen.findByText('Hopscotch');
+    const hopscotchRow = hopscotchLabel.parentElement!.parentElement!;
+    expect(within(hopscotchRow).getByText('HOPSCOTCH_API_KEY')).toBeInTheDocument();
+
+    await user.click(within(hopscotchRow).getByRole('button', { name: /Add to models\.yaml/i }));
+    await waitFor(() => expect(api.userModelsUpdate).toHaveBeenCalledWith({
+      providerName: 'hopscotch',
+      models: ['z-ai/glm-5.3'],
+      options: {
+        apiUrl: 'https://api.hopscotchlabs.ai/v1',
+        apiKeyVar: 'HOPSCOTCH_API_KEY',
+    const inferLabel = await screen.findByText('Infer');
+    const inferRow = inferLabel.parentElement!.parentElement!;
+    expect(within(inferRow).getByText('INFER_API_KEY')).toBeInTheDocument();
+
+    await user.click(within(inferRow).getByRole('button', { name: /Add to models\.yaml/i }));
+    await waitFor(() => expect(api.userModelsUpdate).toHaveBeenCalledWith({
+      providerName: 'infer',
+      models: ['infer/gpt-6.2-sol:low-cost'],
+      options: {
+        apiUrl: 'https://infer.flow7.org/v1',
+        apiKeyVar: 'INFER_API_KEY',
+      },
+    }));
   });
 
   it('shows a custom provider added without an API key', async () => {

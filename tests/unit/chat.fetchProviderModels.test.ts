@@ -42,6 +42,7 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
         }
 
         if (req.url === '/v1/trustedrouter/models') {
+        if (req.url === '/infer/v1/models') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
             object: 'list',
@@ -49,6 +50,10 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
               { id: 'deepseek/deepseek-v4-flash', name: 'DeepSeek: DeepSeek V4 Flash 0423', trustedrouter: { supports_chat: true } },
               { id: 'mistralai/mistral-embed', name: 'mistral-embed-2312', trustedrouter: { supports_chat: false, supports_embeddings: true } },
               { id: 'z-ai/glm-5.4', name: 'Z.ai: GLM 5.4', trustedrouter: { supports_chat: true } },
+              { id: 'infer/gpt-6.2-sol:low-cost', object: 'model', owned_by: 'infer', relay: { kind: 'chat' } },
+              { id: 'infer/claude-opus-5-5:low-cost', object: 'model', owned_by: 'infer', relay: { kind: 'chat' } },
+              { id: 'infer/example-image:official', object: 'model', owned_by: 'infer', relay: { kind: 'image_generation' } },
+              { id: 'infer/example-video:low-cost', object: 'model', owned_by: 'infer', relay: { kind: 'video_generation' } },
             ],
           }));
           return;
@@ -121,6 +126,12 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
     const result = await fetchProviderModels({
       provider: 'trustedrouter',
       baseUrl: `${baseUrl}/trustedrouter`,
+  it('leaves Infer image and video generation models out of the chat list', async () => {
+    const inferBaseUrl = baseUrl.replace('/v1', '/infer/v1');
+
+    const result = await fetchProviderModels({
+      provider: 'infer',
+      baseUrl: inferBaseUrl,
       apiKeyVar: '',
     });
 
@@ -130,6 +141,21 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
       { id: 'z-ai/glm-5.4', name: 'z-ai/glm-5.4', provider: 'trustedrouter' },
     ]);
     expect(lastRequest?.headers?.['x-title']).toBe('Incognide');
+    expect(result.models!.map((m) => m.id)).toEqual([
+      'infer/gpt-6.2-sol:low-cost',
+      'infer/claude-opus-5-5:low-cost',
+    ]);
+    expect(result.models![0].provider).toBe('infer');
+  });
+
+  it('keeps every model for other providers on the same endpoint', async () => {
+    const result = await fetchProviderModels({
+      provider: 'myllm',
+      baseUrl: baseUrl.replace('/v1', '/infer/v1'),
+      apiKeyVar: '',
+    });
+
+    expect(result.models).toHaveLength(4);
   });
 
   it('returns an error when the custom endpoint rejects the request', async () => {

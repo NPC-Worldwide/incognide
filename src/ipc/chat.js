@@ -2409,6 +2409,13 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
           ? allModels.filter((m) => m?.trustedrouter?.supports_chat === true)
           : allModels;
         const models = sourceList.map((m) => ({
+        const sourceList = data.data || data.models || [];
+        // Infer's /models also lists image and video generation models
+        // (relay.kind ending in _generation), which cannot answer chat.
+        const chatList = normalizedProvider === 'infer'
+          ? sourceList.filter((m) => !String(m?.relay?.kind || '').endsWith('_generation'))
+          : sourceList;
+        const models = chatList.map((m) => ({
           id: m.id || m.name || m,
           // Model Manager saves `name` as the model, and TrustedRouter's is a display label.
           name: (isTrustedRouter && m.id) || m.name || m.id || m,

@@ -9,7 +9,8 @@ inputs:
 steps:
 - name: close_pane
   engine: incognide
-  action: close_pane
-  args:
-    paneId: '{{ pane_id }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: close_pane
+    action_args:
+      paneId: '{{ pane_id }}'
+    window_id: '{{ window_id }}'

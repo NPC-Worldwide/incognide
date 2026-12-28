@@ -8,7 +8,8 @@ inputs:
 steps:
 - name: browser_forward
   engine: incognide
-  action: browser_forward
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_forward
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+    window_id: '{{ window_id }}'

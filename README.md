@@ -164,7 +164,7 @@ Get your own key from [Synap](https://synap402.com) and save it as `SYNAP_API_KE
 <details>
 <summary><b>MartLLM</b> &nbsp;·&nbsp; <code>UBERLLM_API_KEY</code></summary>
 
-Get your own key from [MartLLM](https://martllm.com/signup) and save it as `UBERLLM_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects MartLLM and uses `https://api.martllm.com/v1` for its OpenAI-compatible API to models from many vendors (DeepSeek, Anthropic, OpenAI, Qwen and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by MartLLM ([models and prices](https://martllm.com/models)).
+Get your own key from [MartLLM](https://martllm.com/signup?ref=agent:incognide) and save it as `UBERLLM_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects MartLLM and uses `https://api.martllm.com/v1` for its OpenAI-compatible API to models from many vendors (DeepSeek, Google, Qwen, Mistral and others). Add the detected provider, then expand its card to load the models available to your key; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by MartLLM ([models and prices](https://martllm.com/models)).
 
 </details>
 
@@ -182,6 +182,13 @@ Get your own key from [Impact Relay](https://impact-relay.com/api-keys) and save
 <summary><b>Requesty</b> &nbsp;·&nbsp; <code>REQUESTY_API_KEY</code></summary>
 
 Get your own key from [Requesty](https://app.requesty.ai/api-keys) and save it as `REQUESTY_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Requesty and uses `https://router.requesty.ai/v1` for its OpenAI-compatible API to models from many vendors (OpenAI, Anthropic, Google, DeepSeek and others), routed to the first party providers. Add the detected provider, then expand its card to load the models available to your key; `openai/gpt-4o-mini` is the default model. For EU data residency, add a custom provider with `https://router.eu.requesty.ai/v1` and the same key. API usage is billed separately by Requesty ([docs](https://docs.requesty.ai)).
+
+</details>
+
+<details>
+<summary><b>AIGROW</b> &nbsp;·&nbsp; <code>AIGROW_API_KEY</code></summary>
+
+Get your own key from [AIGROW](https://aigrow.gg/dashboard/api) and save it as `AIGROW_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects AIGROW and uses `https://aigrow.gg/v1`, an OpenAI-compatible API to Claude, GPT, Gemini, Grok, Qwen and Kimi models from an independent reseller. Add the detected provider, then expand its card to load the models; `claude-haiku-5.5` is the default model. API usage is prepaid, with no free tier, and billed separately by AIGROW ([docs](https://aigrow.gg/ai-api/guide)).
 
 </details>
 
@@ -217,6 +224,12 @@ Get your own key from [bf16.ai](https://bf16.ai) and save it as `BF16_API_KEY` i
 <summary><b>TrustedRouter</b> &nbsp;·&nbsp; <code>TRUSTEDROUTER_API_KEY</code></summary>
 
 Get your own key from [TrustedRouter](https://trustedrouter.com/console/api-keys?utm_source=incognide) and save it as `TRUSTEDROUTER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects TrustedRouter and uses `https://api.trustedrouter.com/v1` for its OpenAI-compatible API to models from many vendors (Anthropic, OpenAI, Google, xAI, DeepSeek, Qwen, Moonshot, Z.ai, Mistral, Meta, MiniMax and others). Add the detected provider, then expand its card to load the live chat model list; `deepseek/deepseek-v4-flash` is the default model. API usage is billed separately by TrustedRouter ([models](https://api.trustedrouter.com/v1/models) · [docs](https://trustedrouter.com/docs?utm_source=incognide)).
+<summary><b>Hopscotch</b> &nbsp;·&nbsp; <code>HOPSCOTCH_API_KEY</code></summary>
+
+Get your own key from [Hopscotch](https://platform.hopscotchlabs.ai/keys) and save it as `HOPSCOTCH_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Hopscotch and uses `https://api.hopscotchlabs.ai/v1` for its OpenAI-compatible API to 500+ models from several vendors (Anthropic, Google, Moonshot, Z.ai and others). Model ids name the serving provider, such as `z-ai/glm-5.3` or `anthropic/claude-sonnet-5-5`. Add the detected provider, then expand its card to load the models available to your key; `z-ai/glm-5.3` is the default model. This entry covers chat models; Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but this entry does not set Hopscotch up for embeddings. API usage is billed separately by Hopscotch ([docs](https://docs.hopscotchlabs.ai/integrations/overview)).
+<summary><b>Infer</b> &nbsp;·&nbsp; <code>INFER_API_KEY</code></summary>
+
+Get your own key from [Infer](https://infer.flow7.org/app#/keys) and save it as `INFER_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Infer and uses `https://infer.flow7.org/v1` for its OpenAI-compatible API to models from several labs (Anthropic, OpenAI, Google, xAI and others). Each model ID ends in the route it uses: `:low-cost`, `:balanced`, `:stable` or `:official` (for example `infer/claude-opus-5-5:low-cost`). Add the detected provider, then expand its card to load the chat models available to your key (image and video generation models are left out); `infer/gpt-6.2-sol:low-cost` is the default model. API usage is billed separately by Infer ([models and prices](https://infer.flow7.org/models) · [docs](https://infer.flow7.org/docs)).
 
 </details>
 

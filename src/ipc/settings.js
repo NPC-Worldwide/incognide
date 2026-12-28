@@ -2628,6 +2628,7 @@ function register(ctx) {
   const KNOWN_PROVIDERS = [
     { provider: 'anthropic', envVar: 'ANTHROPIC_API_KEY', baseUrl: 'https://api.anthropic.com/v1', displayName: 'Anthropic' },
     { provider: 'ai21', envVar: 'AI21_API_KEY', baseUrl: 'https://api.ai21.com/studio/v1', displayName: 'AI21 Labs' },
+    { provider: 'aigrow', envVar: 'AIGROW_API_KEY', baseUrl: 'https://aigrow.gg/v1', displayName: 'AIGROW' },
     { provider: 'atlara', envVar: 'ATLARA_API_KEY', baseUrl: 'https://api.atlara.ai/v1', displayName: 'Atlara' },
     { provider: 'atlascloud', envVar: 'ATLASCLOUD_API_KEY', baseUrl: 'https://api.atlascloud.ai/v1', displayName: 'Atlas Cloud' },
     { provider: 'azure', envVar: 'AZURE_API_KEY', baseUrl: 'https://{your-resource}.openai.azure.com', displayName: 'Azure OpenAI' },
@@ -2646,8 +2647,10 @@ function register(ctx) {
     { provider: 'fireworks_ai', envVar: 'FIREWORKS_API_KEY', baseUrl: 'https://api.fireworks.ai/inference/v1', displayName: 'Fireworks AI' },
     { provider: 'gemini', envVar: 'GEMINI_API_KEY', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', displayName: 'Google Gemini' },
     { provider: 'groq', envVar: 'GROQ_API_KEY', baseUrl: 'https://api.groq.com/openai/v1', displayName: 'Groq' },
+    { provider: 'hopscotch', envVar: 'HOPSCOTCH_API_KEY', baseUrl: 'https://api.hopscotchlabs.ai/v1', displayName: 'Hopscotch' },
     { provider: 'hyperbolic', envVar: 'HYPERBOLIC_API_KEY', baseUrl: 'https://api.hyperbolic.xyz/v1', displayName: 'Hyperbolic' },
     { provider: 'impact_relay', envVar: 'IMPACT_RELAY_API_KEY', baseUrl: 'https://api.impact-relay.com/v1', displayName: 'Impact Relay' },
+    { provider: 'infer', envVar: 'INFER_API_KEY', baseUrl: 'https://infer.flow7.org/v1', displayName: 'Infer' },
     { provider: 'mistral', envVar: 'MISTRAL_API_KEY', baseUrl: 'https://api.mistral.ai/v1', displayName: 'Mistral AI' },
     { provider: 'moonshot', envVar: 'MOONSHOT_API_KEY', baseUrl: 'https://api.moonshot.cn/v1', displayName: 'Moonshot AI' },
     { provider: 'nebius', envVar: 'NEBIUS_API_KEY', baseUrl: 'https://api.studio.nebius.ai/v1', displayName: 'Nebius AI' },
