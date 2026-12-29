@@ -21,7 +21,7 @@ context: |
     1. Reuse existing panes when possible: call focus_pane with the pane_id from the context
     2. Only call open_pane when no suitable pane already exists
     3. When writing to or reading from a specific pane, pass its pane_id explicitly
-    4. Use navigate_browser to control browser panes
+    4. Use navigate for browser navigation and browser_back/browser_forward for history
     5. Use request_approval before destructive actions
     6. Use notify to inform the user of status
 
@@ -33,3 +33,40 @@ context: |
 model: kimi-k2.6:cloud
 provider: ollama
 forenpc: levi
+available_executables:
+  read:
+    - cat
+    - head:
+        - n
+    - ls:
+        - l
+        - a
+    - tail:
+        - n
+    - wc:
+        - l
+  write:
+    - cp
+    - mkdir:
+        - p
+    - mv
+    - rm:
+        - r
+    - touch
+    - git:
+        - add
+        - commit
+        - rm
+        - mv
+  execute:
+    - bash
+    - python
+    - python3
+    - sh
+    - git:
+        - status
+        - diff
+        - log
+        - push
+        - pull
+        - fetch

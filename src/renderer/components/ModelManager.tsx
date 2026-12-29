@@ -15,6 +15,7 @@ const LOCAL_PROVIDERS: Record<string, any> = {
 
 export const API_PROVIDER_META: Record<string, { name: string; color: string; bgColor: string; docsUrl: string; defaultModel?: string }> = {
     api_route: { name: 'API Route', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://api-route.com', defaultModel: 'gpt-6.1-sol' },
+    aigrow: { name: 'AIGROW', color: 'text-violet-300', bgColor: 'bg-violet-600', docsUrl: 'https://aigrow.gg/ai-api/guide', defaultModel: 'claude-haiku-5.5' },
     anthropic: { name: 'Anthropic', color: 'text-amber-400', bgColor: 'bg-amber-600', docsUrl: 'https://docs.anthropic.com/en/docs/about-claude/models', defaultModel: 'claude-sonnet-4' },
     atlara: { name: 'Atlara', color: 'text-teal-300', bgColor: 'bg-teal-600', docsUrl: 'https://cloud.atlara.ai/docs', defaultModel: 'DeepSeek-V4.1-Flash' },        
     atlascloud: { name: 'Atlas Cloud', color: 'text-sky-400', bgColor: 'bg-sky-600', docsUrl: 'https://www.atlascloud.ai/docs', defaultModel: 'deepseek-ai/deepseek-v4-flash' },
@@ -25,7 +26,9 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     demonroute: { name: 'DemonRoute', color: 'text-red-400', bgColor: 'bg-red-600', docsUrl: 'https://demonroute.com/docs', defaultModel: 'hermes-3-llama-3-1-70b' },
     gemini: { name: 'Gemini', color: 'text-blue-400', bgColor: 'bg-blue-600', docsUrl: 'https://ai.google.dev/gemini-api/docs/models', defaultModel: 'gemini-2.5-flash' },
     groq: { name: 'Groq', color: 'text-orange-400', bgColor: 'bg-orange-600', docsUrl: 'https://console.groq.com/docs/models', defaultModel: 'llama-3.3-70b-versatile' },
+    hopscotch: { name: 'Hopscotch', color: 'text-lime-300', bgColor: 'bg-lime-700', docsUrl: 'https://docs.hopscotchlabs.ai/integrations/overview', defaultModel: 'z-ai/glm-5.3' },
     impact_relay: { name: 'Impact Relay', color: 'text-rose-400', bgColor: 'bg-rose-600', docsUrl: 'https://impact-relay.com/docs', defaultModel: 'deepseek-v4.1-flash-free' },
+    infer: { name: 'Infer', color: 'text-sky-300', bgColor: 'bg-sky-700', docsUrl: 'https://infer.flow7.org/docs', defaultModel: 'infer/gpt-6.2-sol:low-cost' },
     mistral: { name: 'Mistral', color: 'text-indigo-400', bgColor: 'bg-indigo-600', docsUrl: 'https://docs.mistral.ai/getting-started/models/models_overview/', defaultModel: 'mistral-large-latest' },
     moonshot: { name: 'Moonshot', color: 'text-pink-400', bgColor: 'bg-pink-600', docsUrl: 'https://platform.moonshot.cn/docs/intro', defaultModel: 'moonshot-v1-8k' },
     onomeo: { name: 'onomeo', color: 'text-yellow-300', bgColor: 'bg-yellow-600', docsUrl: 'https://onomeo.com/integrations', defaultModel: 'deepseek-v4.1-flash' },
@@ -39,6 +42,7 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     runcrate: { name: 'Runcrate', color: 'text-blue-400', bgColor: 'bg-blue-700', docsUrl: 'https://runcrate.ai/docs/models/overview', defaultModel: 'deepseek-ai/DeepSeek-V4.1-Flash' },
     synap: { name: 'Synap', color: 'text-fuchsia-400', bgColor: 'bg-fuchsia-600', docsUrl: 'https://synap402.com', defaultModel: 'synap-v1' },
     together: { name: 'Together', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://docs.together.ai/docs/models', defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
+    trustedrouter: { name: 'TrustedRouter', color: 'text-cyan-300', bgColor: 'bg-cyan-700', docsUrl: 'https://trustedrouter.com/docs?utm_source=incognide', defaultModel: 'deepseek/deepseek-v4-flash' },
     uberllm: { name: 'MartLLM', color: 'text-indigo-300', bgColor: 'bg-indigo-700', docsUrl: 'https://martllm.com/docs/quickstart', defaultModel: 'deepseek/deepseek-v4-flash' },
     worldrouter: { name: 'WorldRouter', color: 'text-amber-300', bgColor: 'bg-amber-600', docsUrl: 'https://worldrouter.ai/docs/quickstart', defaultModel: 'claude-sonnet-5-5' },
     xai: { name: 'xAI', color: 'text-gray-300', bgColor: 'bg-gray-600', docsUrl: 'https://docs.x.ai/', defaultModel: 'grok-3' },

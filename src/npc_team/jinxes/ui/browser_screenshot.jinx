@@ -10,7 +10,8 @@ inputs:
 steps:
 - name: browser_screenshot
   engine: incognide
-  action: browser_screenshot
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: browser_screenshot
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+    window_id: '{{ window_id }}'

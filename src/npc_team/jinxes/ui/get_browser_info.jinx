@@ -8,7 +8,8 @@ inputs:
 steps:
 - name: get_browser_info
   engine: incognide
-  action: get_browser_info
-  args:
-    paneId: '{{ paneId | default(''active'') }}'
-  window_id: '{{ window_id }}'
+  config:
+    action: get_browser_info
+    action_args:
+      paneId: '{{ paneId | default(''active'') }}'
+    window_id: '{{ window_id }}'
