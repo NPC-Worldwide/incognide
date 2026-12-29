@@ -1075,7 +1075,7 @@ function register(ctx) {
         apiUrlOverride = data.api_url;
         apiKeyOverride = data.api_key || 'not-needed';
       } else if (provider === 'llamacpp') {
-        apiUrlOverride = 'http://localhost:8080/v1';
+        apiUrlOverride = 'http://localhost:9931/v1';
         apiKeyOverride = 'not-needed';
         const prefix = `${data.provider}/`;
         if (model && model.startsWith(prefix)) {

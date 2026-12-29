@@ -1848,7 +1848,7 @@ function register(ctx) {
     }
 
     {
-      const data = await probe('http://127.0.0.1:8080/v1/models');
+      const data = await probe('http://127.0.0.1:9931/v1/models');
       const running = !!data;
       let modelNames = running ? (data.data || []).map(m => m.id).filter(Boolean) : [];
       const binaries = ['llama-server', 'llama-cli', 'koboldcpp'].filter(hasBinary);
@@ -1920,7 +1920,7 @@ function register(ctx) {
         return { success: false, error: 'oMLX is macOS only.' };
       }
       if (provider === 'llamacpp') {
-        return { success: false, error: 'llama.cpp requires a model path to start. Run `llama-server -m <model.gguf> --port 8080` in a terminal.' };
+        return { success: false, error: 'llama.cpp requires a model path to start. Run `llama-server -m <model.gguf> --port 9931` in a terminal.' };
       }
       return { success: false, error: `Unknown provider: ${provider}` };
     } catch (err) {
@@ -3882,7 +3882,7 @@ function register(ctx) {
   const LOCAL_PROVIDER_CONFIG = {
     ollama:   { port: 11434, tagsUrl: 'http://127.0.0.1:11434/api/tags',       modelsKey: 'models',  nameKey: 'name'  },
     lmstudio: { port: 1234,  tagsUrl: 'http://127.0.0.1:1234/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
-    llamacpp: { port: 8080,  tagsUrl: 'http://127.0.0.1:8080/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
+    llamacpp: { port: 9931,  tagsUrl: 'http://127.0.0.1:9931/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
     omlx:     { port: 8000,  tagsUrl: 'http://127.0.0.1:8000/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
   };
 
