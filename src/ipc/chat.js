@@ -2408,8 +2408,6 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
         const sourceList = isTrustedRouter
           ? allModels.filter((m) => m?.trustedrouter?.supports_chat === true)
           : allModels;
-        const models = sourceList.map((m) => ({
-        const sourceList = data.data || data.models || [];
         // Infer's /models also lists image and video generation models
         // (relay.kind ending in _generation), which cannot answer chat.
         const chatList = normalizedProvider === 'infer'
