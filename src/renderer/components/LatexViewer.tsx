@@ -743,11 +743,25 @@ const LatexViewer = ({
     const [isCompact, setIsCompact] = useState(false);
     const [showSavedFlash, setShowSavedFlash] = useState(false);
     const [diskChangeContent, setDiskChangeContent] = useState<string | null>(null);
+    const [diskConflictActive, setDiskConflictActive] = useState(false);
+    const [diskReloadedFlash, setDiskReloadedFlash] = useState(false);
     const [diskConflictModal, setDiskConflictModal] = useState<{ isOpen: boolean; diskMtime: number | null; diskContent: string | null }>({ isOpen: false, diskMtime: null, diskContent: null });
+    const [cursorInfo, setCursorInfo] = useState<{ line: number; col: number; selectedChars: number; totalLines: number; totalChars: number } | null>(null);
+    const [fileStats, setFileStats] = useState<{ mtime?: number; size?: number } | null>(null);
+    const [fileHash, setFileHash] = useState<string | null>(null);
+    const [fileMetaTick, setFileMetaTick] = useState(0);
+    const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+    const [relativeTimeTick, setRelativeTimeTick] = useState(0);
     const diskMtimeRef = useRef<number | null>(null);
     const diskContentRef = useRef<string | null>(null);
     const pendingDiskConflictRef = useRef(false);
     const lastWrittenContentRef = useRef<string | null>(null);
+    const selfWritingRef = useRef(false);
+    const selfWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const autoSavingRef = useRef(false);
+    const debounceSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const reloadedFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isUntitledFile = !filePath || filePath.includes('/tmp/') || Boolean(paneData?.isUntitled);
     const [openPdfOnBuild, setOpenPdfOnBuild] = useState(() => localStorage.getItem('latex_openPdfOnBuild') !== 'false');
     const [texEngine, setTexEngine] = useState<string>(() => localStorage.getItem('latex_engine') || 'pdflatex');
     const [logPanelHeight, setLogPanelHeight] = useState(112);
@@ -850,10 +864,43 @@ const LatexViewer = ({
         });
     }, [paneData]);
 
+    const markSelfWriteStart = useCallback(() => {
+        if (selfWriteTimerRef.current) {
+            clearTimeout(selfWriteTimerRef.current);
+            selfWriteTimerRef.current = null;
+        }
+        selfWritingRef.current = true;
+    }, []);
+
+    const markSelfWriteEnd = useCallback((immediate = false) => {
+        if (selfWriteTimerRef.current) {
+            clearTimeout(selfWriteTimerRef.current);
+            selfWriteTimerRef.current = null;
+        }
+        if (immediate) {
+            selfWritingRef.current = false;
+            return;
+        }
+        selfWriteTimerRef.current = setTimeout(() => {
+            selfWritingRef.current = false;
+            selfWriteTimerRef.current = null;
+        }, 600);
+    }, []);
+
     const updateDiskState = useCallback((diskContent: string, mtime: number) => {
         diskContentRef.current = diskContent;
         diskMtimeRef.current = mtime;
         pendingDiskConflictRef.current = false;
+        setDiskConflictActive(false);
+    }, []);
+
+    const flashReloadedFromDisk = useCallback(() => {
+        setDiskReloadedFlash(true);
+        if (reloadedFlashTimerRef.current) clearTimeout(reloadedFlashTimerRef.current);
+        reloadedFlashTimerRef.current = setTimeout(() => {
+            setDiskReloadedFlash(false);
+            reloadedFlashTimerRef.current = null;
+        }, 3000);
     }, []);
 
     const checkDiskState = useCallback(async (fp: string) => {
@@ -878,11 +925,75 @@ const LatexViewer = ({
                 setHasChanges(false);
                 updateDiskState(diskContent, stats?.mtimeMs || 0);
                 setDiskChangeContent(null);
+                setError(null);
+                setFileMetaTick(t => t + 1);
+                flashReloadedFromDisk();
             }
-        } catch (e) {
+        } catch (e: any) {
             setError('Failed to reload: ' + (e.message || String(e)));
         }
-    }, [filePath, setContent, updateDiskState]);
+    }, [filePath, setContent, setHasChanges, updateDiskState, flashReloadedFromDisk]);
+
+    const checkExternalDiskChange = useCallback(async () => {
+        const currentFilePath = contentDataRef.current[nodeId]?.contentId || filePath;
+        if (!currentFilePath || currentFilePath.includes('/tmp/') || contentDataRef.current[nodeId]?.isUntitled) return false;
+        if (selfWritingRef.current || autoSavingRef.current) return false;
+        try {
+            const stats = await (window as any).api.getFileStats(currentFilePath).catch(() => null);
+            const newMtime = stats?.mtimeMs || 0;
+            if (!newMtime) return false;
+
+            if (diskMtimeRef.current == null) {
+                const result = await (window as any).api.readFileContent(currentFilePath);
+                const diskContent = typeof result === 'string' ? result : result?.content;
+                if (diskContent == null) return false;
+                if (hasChangesRef.current && diskContent !== contentRef.current) {
+                    diskMtimeRef.current = newMtime;
+                    diskContentRef.current = diskContent;
+                    pendingDiskConflictRef.current = true;
+                    setDiskConflictActive(true);
+                    setDiskChangeContent(diskContent);
+                    return true;
+                }
+                updateDiskState(diskContent, newMtime);
+                setFileMetaTick(t => t + 1);
+                return false;
+            }
+
+            if (newMtime === diskMtimeRef.current) return false;
+
+            const result = await (window as any).api.readFileContent(currentFilePath);
+            const diskContent = typeof result === 'string' ? result : result?.content;
+            if (diskContent == null) return false;
+
+            if (diskContent === diskContentRef.current) {
+                updateDiskState(diskContent, newMtime);
+                return false;
+            }
+            if (diskContent === contentRef.current) {
+                updateDiskState(diskContent, newMtime);
+                setFileMetaTick(t => t + 1);
+                return false;
+            }
+            if (hasChangesRef.current) {
+                pendingDiskConflictRef.current = true;
+                setDiskConflictActive(true);
+                setDiskChangeContent(diskContent);
+                return true;
+            }
+
+            setContent(diskContent);
+            setHasChanges(false);
+            updateDiskState(diskContent, newMtime);
+            setDiskChangeContent(null);
+            setFileMetaTick(t => t + 1);
+            flashReloadedFromDisk();
+            return true;
+        } catch (e) {
+            console.error('[FILE-WATCH] Error checking disk state:', e);
+            return false;
+        }
+    }, [filePath, nodeId, contentDataRef, setContent, setHasChanges, updateDiskState, flashReloadedFromDisk]);
 
     const resolveDiskConflict = useCallback(async (overwrite: boolean) => {
         if (!diskConflictModal.isOpen) return;
@@ -891,7 +1002,7 @@ const LatexViewer = ({
             if (!currentFilePath) return;
             setIsSaving(true);
             try {
-                selfWritingRef.current = true;
+                markSelfWriteStart();
                 lastWrittenContentRef.current = content;
                 await writeFileContent(currentFilePath, content, 'manual');
                 setHasChanges(false);
@@ -900,21 +1011,23 @@ const LatexViewer = ({
                 const newStats = await checkDiskState(currentFilePath);
                 updateDiskState(content, newStats.mtime);
                 setDiskChangeContent(null);
+                setError(null);
+                setLastSavedAt(Date.now());
+                setFileMetaTick(t => t + 1);
+                markSelfWriteEnd();
             } catch (e: any) {
-                selfWritingRef.current = false;
+                markSelfWriteEnd(true);
                 setError(e.message || String(e));
             } finally {
                 setIsSaving(false);
             }
         } else {
-            if (diskConflictModal.diskContent != null) {
-                updateDiskState(diskConflictModal.diskContent, diskConflictModal.diskMtime || 0);
-            } else {
-                pendingDiskConflictRef.current = true;
-            }
+            // Keep conflict active so auto-save stays paused until user explicitly reloads or overwrites.
+            pendingDiskConflictRef.current = true;
+            setDiskConflictActive(true);
         }
         setDiskConflictModal({ isOpen: false, diskMtime: null, diskContent: null });
-    }, [diskConflictModal, content, filePath, nodeId, contentDataRef, checkDiskState, updateDiskState]);
+    }, [diskConflictModal, content, filePath, nodeId, contentDataRef, checkDiskState, updateDiskState, markSelfWriteStart, markSelfWriteEnd, setHasChanges]);
 
     const stats = useMemo(() => {
         const lines = content.split('\n').length;
@@ -1254,6 +1367,19 @@ const LatexViewer = ({
         EditorView.contentAttributes.of({ spellcheck: "true" }),
         EditorView.updateListener.of((update) => {
             if (update.view) editorViewRef.current = update.view;
+            if (update.selectionSet || update.docChanged) {
+                const state = update.state;
+                const head = state.selection.main.head;
+                const line = state.doc.lineAt(head);
+                const selectedChars = Math.abs(state.selection.main.to - state.selection.main.from);
+                setCursorInfo({
+                    line: line.number,
+                    col: head - line.from + 1,
+                    selectedChars,
+                    totalLines: state.doc.lines,
+                    totalChars: state.doc.length,
+                });
+            }
         }),
 
         ViewPlugin.fromClass(class {
@@ -1306,6 +1432,8 @@ const LatexViewer = ({
 
             if (paneData?.fileContent && paneData.fileContent.length > 0) {
                 setIsLoading(false);
+                setFileMetaTick(t => t + 1);
+                await checkExternalDiskChange();
                 return;
             }
             setIsLoading(true);
@@ -1319,6 +1447,7 @@ const LatexViewer = ({
                 setContent(loaded);
                 setHasChanges(false);
                 updateDiskState(loaded, stats?.mtimeMs || 0);
+                setFileMetaTick(t => t + 1);
                 if (paneData) paneData.fileChanged = false;
             } catch (e: any) {
                 setError(e.message || String(e));
@@ -1329,44 +1458,111 @@ const LatexViewer = ({
         load();
     }, [filePath]);
 
-    const selfWritingRef = useRef(false);
     useEffect(() => {
-        if (!filePath) return;
+        if (!filePath || isUntitledFile) return;
         (window as any).api.watchFile(filePath);
         const removeListener = (window as any).api.onFileChanged(async (changedPath: string) => {
             if (changedPath !== filePath) return;
-            if (selfWritingRef.current) return;
-            try {
-                const stats = await (window as any).api.getFileStats(changedPath).catch(() => null);
-                const newMtime = stats?.mtimeMs || 0;
-                if (newMtime && diskMtimeRef.current != null && newMtime === diskMtimeRef.current) return;
-
-                const result = await (window as any).api.readFileContent(changedPath);
-                const diskContent = typeof result === 'string' ? result : result?.content;
-                if (diskContent == null) return;
-                if (diskContent === diskContentRef.current) return;
-                if (diskContent === contentRef.current) {
-                    updateDiskState(diskContent, newMtime);
-                    return;
-                }
-                if (hasChangesRef.current) {
-                    pendingDiskConflictRef.current = true;
-                    setDiskChangeContent(diskContent);
-                    return;
-                }
-                setContent(diskContent);
-                setHasChanges(false);
-                updateDiskState(diskContent, newMtime);
-                setDiskChangeContent(null);
-            } catch (e) {
-                console.error('[FILE-WATCH] Error reloading:', e);
-            }
+            await checkExternalDiskChange();
         });
+        const handleRollback = async (e: any) => {
+            if (e.detail?.filePath && e.detail.filePath === filePath) {
+                await reloadFromDisk();
+            }
+        };
+        const handleFocus = () => {
+            checkExternalDiskChange();
+        };
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') checkExternalDiskChange();
+        };
+        window.addEventListener('file-versions-rollback', handleRollback);
+        window.addEventListener('focus', handleFocus);
+        document.addEventListener('visibilitychange', handleVisibility);
         return () => {
             removeListener();
             (window as any).api.unwatchFile(filePath);
+            window.removeEventListener('file-versions-rollback', handleRollback);
+            window.removeEventListener('focus', handleFocus);
+            document.removeEventListener('visibilitychange', handleVisibility);
         };
-    }, [filePath, setContent, updateDiskState]);
+    }, [filePath, isUntitledFile, checkExternalDiskChange, reloadFromDisk]);
+
+    // File metadata for the bottom status strip: SHA-256 content hash (first 8 hex chars)
+    // and last-modified / size stats, matching CodeEditor.
+    useEffect(() => {
+        if (!filePath) {
+            setFileStats(null);
+            setFileHash(null);
+            return;
+        }
+        let cancelled = false;
+        (async () => {
+            try {
+                const stats = await (window as any).api?.getFileStats?.(filePath);
+                if (!cancelled && stats) {
+                    setFileStats({
+                        mtime: stats.mtimeMs || (stats.mtime ? new Date(stats.mtime).getTime() : undefined),
+                        size: stats.size,
+                    });
+                }
+            } catch {}
+
+            let bytes: any = null;
+            try {
+                bytes = await (window as any).api?.readFileBuffer?.(filePath);
+            } catch {}
+            if (!bytes || !bytes.length) {
+                const text = contentRef.current;
+                if (text) bytes = new TextEncoder().encode(text);
+            }
+            if (!bytes || !bytes.length) {
+                if (!cancelled) setFileHash(null);
+                return;
+            }
+            try {
+                const digest = await crypto.subtle.digest('SHA-256', bytes);
+                const hex = Array.from(new Uint8Array(digest))
+                    .map((b) => b.toString(16).padStart(2, '0'))
+                    .join('');
+                if (!cancelled) setFileHash(hex.slice(0, 8));
+            } catch {
+                if (!cancelled) setFileHash(null);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [filePath, fileMetaTick]);
+
+    // Keep relative saved/modified timestamp fresh without requiring a save.
+    useEffect(() => {
+        const t = setInterval(() => setRelativeTimeTick(n => n + 1), 30000);
+        return () => clearInterval(t);
+    }, []);
+
+    // Cleanup transient timers on unmount.
+    useEffect(() => {
+        return () => {
+            if (selfWriteTimerRef.current) clearTimeout(selfWriteTimerRef.current);
+            if (reloadedFlashTimerRef.current) clearTimeout(reloadedFlashTimerRef.current);
+        };
+    }, []);
+
+    const lastSavedLabel = useMemo(() => {
+        const ts = lastSavedAt ?? fileStats?.mtime;
+        if (!ts) return null;
+        const prefix = lastSavedAt != null ? 'saved' : 'modified';
+        const diff = Math.max(0, Date.now() - ts);
+        const secs = Math.floor(diff / 1000);
+        if (secs < 10) return `${prefix} just now`;
+        if (secs < 60) return `${prefix} ${secs}s ago`;
+        const mins = Math.round(secs / 60);
+        if (mins < 60) return `${prefix} ${mins}m ago`;
+        const hours = Math.round(mins / 60);
+        if (hours < 24) return `${prefix} ${hours}h ago`;
+        const days = Math.round(hours / 24);
+        if (days < 30) return `${prefix} ${days}d ago`;
+        return `${prefix} ${new Date(ts).toLocaleDateString()}`;
+    }, [lastSavedAt, fileStats, relativeTimeTick]);
 
     const insertAtCursor = useCallback((text: string) => {
         const view = editorViewRef.current;
@@ -1524,14 +1720,21 @@ const LatexViewer = ({
         if (isUntitled && currentPath) {
             const savePath = `${currentPath}/${newName}`;
             try {
+                markSelfWriteStart();
                 await writeFileContent(savePath, content, 'manual');
                 if (contentDataRef.current[nodeId]) {
                     contentDataRef.current[nodeId].contentId = savePath;
                     contentDataRef.current[nodeId].isUntitled = false;
                     contentDataRef.current[nodeId].title = newName;
                 }
+                const newStats = await checkDiskState(savePath);
+                updateDiskState(content, newStats.mtime);
                 setHasChanges(false);
+                setLastSavedAt(Date.now());
+                setFileMetaTick(t => t + 1);
+                markSelfWriteEnd();
             } catch (err) {
+                markSelfWriteEnd(true);
                 console.error('Save after rename failed:', err);
             }
         }
@@ -1578,62 +1781,110 @@ const LatexViewer = ({
         setIsSaving(true);
         setError(null);
         try {
-            selfWritingRef.current = true;
+            markSelfWriteStart();
             lastWrittenContentRef.current = content;
             await writeFileContent(savePath, content, 'manual');
             setHasChanges(false);
             const newStats = await checkDiskState(savePath);
             updateDiskState(content, newStats.mtime);
             setDiskChangeContent(null);
+            setLastSavedAt(Date.now());
+            setFileMetaTick(t => t + 1);
             setShowSavedFlash(true);
             setTimeout(() => setShowSavedFlash(false), 1500);
-            setTimeout(() => { selfWritingRef.current = false; }, 4000);
+            markSelfWriteEnd();
         } catch (e: any) {
-            selfWritingRef.current = false;
+            markSelfWriteEnd(true);
             setError(e.message || String(e));
         } finally {
             setIsSaving(false);
         }
-    }, [hasChanges, content, filePath, currentPath, nodeId, contentDataRef, checkDiskState, updateDiskState]);
+    }, [hasChanges, content, filePath, currentPath, nodeId, contentDataRef, checkDiskState, updateDiskState, markSelfWriteStart, markSelfWriteEnd, setHasChanges]);
 
-    useEffect(() => {
-        if (!filePath) return;
-        const timer = setInterval(async () => {
-            if (!hasChangesRef.current || pendingDiskConflictRef.current) return;
-            const currentContent = contentRef.current;
-            try {
-                const { mtime } = await checkDiskState(filePath);
-                if (diskMtimeRef.current != null && mtime !== 0 && mtime !== diskMtimeRef.current) {
+    const performAutoSave = useCallback(async () => {
+        if (!filePath || isUntitledFile) return;
+        if (!hasChangesRef.current || pendingDiskConflictRef.current || autoSavingRef.current) return;
+        const currentContent = contentRef.current;
+        autoSavingRef.current = true;
+        try {
+            const { mtime } = await checkDiskState(filePath);
+            if (diskMtimeRef.current != null && mtime !== 0 && mtime !== diskMtimeRef.current) {
+                const result = await (window as any).api.readFileContent(filePath).catch(() => null);
+                const diskContent = typeof result === 'string' ? result : result?.content ?? null;
+                if (diskContent != null && diskContent === currentContent) {
+                    updateDiskState(diskContent, mtime);
+                    setFileMetaTick(t => t + 1);
+                } else {
                     pendingDiskConflictRef.current = true;
-                    const result = await (window as any).api.readFileContent(filePath);
-                    setDiskChangeContent(typeof result === 'string' ? result : result?.content ?? null);
+                    setDiskConflictActive(true);
+                    setDiskChangeContent(diskContent);
                     return;
                 }
-                selfWritingRef.current = true;
-                lastWrittenContentRef.current = currentContent;
-                await writeFileContent(filePath, currentContent, 'autosave');
-                setHasChanges(false);
-                const newStats = await checkDiskState(filePath);
-                updateDiskState(currentContent, newStats.mtime);
-                setDiskChangeContent(null);
-                setTimeout(() => { selfWritingRef.current = false; }, 4000);
-            } catch (e) {
-                selfWritingRef.current = false;
             }
-        }, 30000);
+            markSelfWriteStart();
+            lastWrittenContentRef.current = currentContent;
+            await writeFileContent(filePath, currentContent, 'autosave');
+            // Only clear dirty flag if the user didn't type more while the write was in flight.
+            if (contentRef.current === currentContent) {
+                setHasChanges(false);
+            }
+            const newStats = await checkDiskState(filePath);
+            updateDiskState(currentContent, newStats.mtime);
+            setDiskChangeContent(null);
+            setLastSavedAt(Date.now());
+            setFileMetaTick(t => t + 1);
+            markSelfWriteEnd();
+        } catch (e) {
+            markSelfWriteEnd(true);
+        } finally {
+            autoSavingRef.current = false;
+        }
+    }, [filePath, isUntitledFile, checkDiskState, updateDiskState, markSelfWriteStart, markSelfWriteEnd, setHasChanges]);
+
+    // Debounced auto-save: persist edits 2s after typing pauses.
+    useEffect(() => {
+        if (!filePath || isUntitledFile || !hasChanges || diskConflictActive) return;
+        if (debounceSaveTimerRef.current) clearTimeout(debounceSaveTimerRef.current);
+        debounceSaveTimerRef.current = setTimeout(() => {
+            debounceSaveTimerRef.current = null;
+            performAutoSave();
+        }, 2000);
+        return () => {
+            if (debounceSaveTimerRef.current) {
+                clearTimeout(debounceSaveTimerRef.current);
+                debounceSaveTimerRef.current = null;
+            }
+        };
+    }, [filePath, isUntitledFile, hasChanges, content, diskConflictActive, performAutoSave]);
+
+    // Periodic poll every 5s: catches external disk edits (even when clean or when fs.watch misses atomic saves)
+    // and guarantees continuous typing is auto-saved frequently.
+    useEffect(() => {
+        if (!filePath || isUntitledFile) return;
+        const timer = setInterval(async () => {
+            if (hasChangesRef.current) {
+                if (!pendingDiskConflictRef.current) {
+                    await performAutoSave();
+                } else {
+                    await checkExternalDiskChange();
+                }
+            } else {
+                await checkExternalDiskChange();
+            }
+        }, 5000);
         return () => {
             clearInterval(timer);
-            if (hasChangesRef.current) {
+            if (hasChangesRef.current && !pendingDiskConflictRef.current) {
                 const currentContent = contentRef.current;
-                selfWritingRef.current = true;
+                markSelfWriteStart();
                 lastWrittenContentRef.current = currentContent;
                 writeFileContent(filePath, currentContent, 'autosave').catch(() => {});
                 setHasChanges(false);
                 checkDiskState(filePath).then(s => updateDiskState(currentContent, s.mtime)).catch(() => {});
-                setTimeout(() => { selfWritingRef.current = false; }, 4000);
+                markSelfWriteEnd();
             }
         };
-    }, [filePath, nodeId, contentDataRef, checkDiskState, updateDiskState]);
+    }, [filePath, isUntitledFile, performAutoSave, checkExternalDiskChange, checkDiskState, updateDiskState, markSelfWriteStart, markSelfWriteEnd, setHasChanges]);
 
     const openPdfInSplit = useCallback((pdfPath: string) => {
         const existing = Object.keys(contentDataRef.current).find(
@@ -1650,25 +1901,32 @@ const LatexViewer = ({
 
     const compile = useCallback(async (openInSplit = true) => {
         if (hasChanges) {
-            if (filePath) {
+            if (filePath && !isUntitledFile) {
                 const { mtime } = await checkDiskState(filePath);
                 const knownMtime = diskMtimeRef.current;
                 if (knownMtime != null && mtime !== 0 && mtime !== knownMtime) {
+                    const result = await (window as any).api.readFileContent(filePath).catch(() => null);
+                    const diskContent = typeof result === 'string' ? result : result?.content ?? null;
                     pendingDiskConflictRef.current = true;
+                    setDiskConflictActive(true);
+                    setDiskChangeContent(diskContent);
+                    setDiskConflictModal({ isOpen: true, diskMtime: mtime, diskContent });
                     setError('File changed on disk. Save or reload before compiling.');
                     return;
                 }
             }
             try {
-                selfWritingRef.current = true;
+                markSelfWriteStart();
                 lastWrittenContentRef.current = content;
                 await writeFileContent(filePath, content, 'manual');
                 setHasChanges(false);
                 const newStats = await checkDiskState(filePath || '');
                 updateDiskState(content, newStats.mtime);
-                setTimeout(() => { selfWritingRef.current = false; }, 4000);
+                setLastSavedAt(Date.now());
+                setFileMetaTick(t => t + 1);
+                markSelfWriteEnd();
             } catch (e: any) {
-                selfWritingRef.current = false;
+                markSelfWriteEnd(true);
                 setError('Failed to save: ' + (e.message || String(e)));
                 return;
             }
@@ -2226,6 +2484,31 @@ const LatexViewer = ({
                 )}
             </div>
 
+            {diskChangeContent !== null && (
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-yellow-900/40 border-b border-yellow-700/50 text-yellow-200 text-xs shrink-0">
+                    <RefreshCw size={12} className="text-yellow-400 shrink-0" />
+                    <span className="flex-1">
+                        File changed on disk. You have unsaved changes.
+                    </span>
+                    <button
+                        onClick={reloadFromDisk}
+                        className="px-2 py-0.5 rounded bg-yellow-600/50 hover:bg-yellow-600/80 text-yellow-100 font-medium transition-colors"
+                    >
+                        Reload (discard local)
+                    </button>
+                    <button
+                        onClick={() => {
+                            pendingDiskConflictRef.current = true;
+                            setDiskConflictActive(true);
+                            setDiskChangeContent(null);
+                        }}
+                        className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-gray-300 transition-colors"
+                    >
+                        Keep local
+                    </button>
+                </div>
+            )}
+
             <div className="flex-1 flex min-h-0 overflow-hidden">
                 {showOutline && (
                     <div className="w-56 flex flex-col flex-shrink-0 overflow-hidden theme-bg-secondary" style={{
@@ -2378,30 +2661,6 @@ const LatexViewer = ({
                 )}
             </div>
 
-            {diskChangeContent !== null && (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-yellow-900/40 border-b border-yellow-700/50 text-yellow-200 text-xs shrink-0">
-                    <RefreshCw size={12} className="text-yellow-400 shrink-0" />
-                    <span className="flex-1">
-                        File changed on disk. You have unsaved changes.
-                    </span>
-                    <button
-                        onClick={reloadFromDisk}
-                        className="px-2 py-0.5 rounded bg-yellow-600/50 hover:bg-yellow-600/80 text-yellow-100 font-medium transition-colors"
-                    >
-                        Reload (discard local)
-                    </button>
-                    <button
-                        onClick={() => {
-                            pendingDiskConflictRef.current = true;
-                            setDiskChangeContent(null);
-                        }}
-                        className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-gray-300 transition-colors"
-                    >
-                        Keep local
-                    </button>
-                </div>
-            )}
-
             {diskConflictModal.isOpen && createPortal(
                 <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70">
                     <div className="theme-bg-secondary theme-border border rounded-lg shadow-xl p-5 max-w-md w-full mx-4">
@@ -2520,36 +2779,115 @@ const LatexViewer = ({
                 </div>
             )}
 
-            <div className="flex items-center justify-between px-3 h-6 flex-shrink-0 text-[10px] theme-bg-secondary" style={{
+            <div className="flex items-center justify-between gap-2 px-2 py-1 border-t border-white/10 bg-[#181825]/95 text-[10px] font-mono text-gray-400 select-none flex-shrink-0" style={{
                 borderTop: '1px solid var(--theme-border)',
+                background: isDarkMode ? undefined : 'var(--theme-bg-secondary)',
+                color: isDarkMode ? undefined : 'var(--theme-text-muted)',
             }}>
-                <div className="flex items-center gap-2">
-                    {error && <span className="text-red-400 truncate max-w-[200px] flex items-center gap-1"><AlertCircle size={10} /> {error}</span>}
-                    {!error && hasChanges && (
-                        <span className={`${isDarkMode ? 'text-amber-400/90' : 'text-amber-600'} flex items-center gap-1.5`}>
+                <div className="flex items-center gap-3 min-w-0 overflow-hidden">
+                    {error && !diskConflictActive && (
+                        <span className="text-red-400 truncate max-w-[200px] flex items-center gap-1 shrink-0" title={error}>
+                            <AlertCircle size={10} /> {error}
+                        </span>
+                    )}
+                    {diskConflictActive && (
+                        <button
+                            onClick={async () => {
+                                if (!filePath) return;
+                                try {
+                                    const [res, s] = await Promise.all([
+                                        (window as any).api.readFileContent(filePath),
+                                        checkDiskState(filePath),
+                                    ]);
+                                    const dc = typeof res === 'string' ? res : res?.content ?? null;
+                                    setDiskChangeContent(dc);
+                                    setDiskConflictModal({ isOpen: true, diskMtime: s.mtime, diskContent: dc });
+                                } catch {
+                                    setDiskConflictModal({ isOpen: true, diskMtime: diskMtimeRef.current, diskContent: diskChangeContent });
+                                }
+                            }}
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 shrink-0 transition-colors"
+                            title="File changed on disk — click to resolve"
+                        >
+                            <AlertCircle size={10} /> Changed on disk
+                        </button>
+                    )}
+                    {!error && !diskConflictActive && diskReloadedFlash && (
+                        <span className="flex items-center gap-1 text-blue-400 shrink-0">
+                            <RefreshCw size={10} /> Reloaded from disk
+                        </span>
+                    )}
+                    {!error && !diskConflictActive && !diskReloadedFlash && isSaving && (
+                        <span className="flex items-center gap-1 text-blue-300 shrink-0">
+                            <Loader size={10} className="animate-spin" /> Saving...
+                        </span>
+                    )}
+                    {!error && !diskConflictActive && !diskReloadedFlash && !isSaving && hasChanges && (
+                        <span className={`${isDarkMode ? 'text-amber-400/90' : 'text-amber-600'} flex items-center gap-1.5 shrink-0`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${isDarkMode ? 'bg-amber-400' : 'bg-amber-500'} animate-pulse`} />
                             Modified
                         </span>
                     )}
-                    {!error && !hasChanges && (
-                        <span className={`${showSavedFlash ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-600') : (isDarkMode ? 'text-emerald-400/60' : 'text-emerald-600/60')} flex items-center gap-1.5 transition-colors duration-300`}>
+                    {!error && !diskConflictActive && !diskReloadedFlash && !isSaving && !hasChanges && (
+                        <span className={`${showSavedFlash ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-600') : (isDarkMode ? 'text-emerald-400/60' : 'text-emerald-600/60')} flex items-center gap-1.5 transition-colors duration-300 shrink-0`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${showSavedFlash ? (isDarkMode ? 'bg-emerald-400' : 'bg-emerald-500') : (isDarkMode ? 'bg-emerald-400/60' : 'bg-emerald-500/60')} transition-colors duration-300`} />
                             Saved
                         </span>
                     )}
-                </div>
-                <div className="flex items-center gap-2 theme-text-muted">
-                    {[
-                        ['Ctrl+S', 'save'],
-                        ['Ctrl+Enter', 'build'],
-                        ['Ctrl+/', '%'],
-                        ['Ctrl+B', 'bold'],
-                    ].map(([key, label]) => (
-                        <span key={label} className="flex items-center gap-0.5">
-                            <kbd className="px-1 py-px rounded text-[9px] theme-text-muted font-mono" style={{ background: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)', border: isDarkMode ? '1px solid rgba(255,255,255,0.04)' : '1px solid rgba(0,0,0,0.06)' }}>{key}</kbd>
-                            <span className="opacity-70 text-[9px]">{label}</span>
+                    <span className="truncate" title={filePath || ''}>
+                        {filePath ? getFileName(filePath) : 'untitled'}
+                    </span>
+                    {fileHash && (
+                        <span
+                            className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 shrink-0 cursor-help"
+                            title={`Content hash (SHA-256, first 8): ${fileHash}${fileStats?.size ? ` · ${fileStats.size} bytes` : ''}`}
+                        >
+                            #{fileHash}
                         </span>
-                    ))}
+                    )}
+                    {lastSavedLabel && (
+                        <span
+                            className="theme-text-muted shrink-0"
+                            title={(lastSavedAt ?? fileStats?.mtime) ? new Date(lastSavedAt ?? fileStats!.mtime!).toLocaleString() : ''}
+                        >
+                            {lastSavedLabel}
+                        </span>
+                    )}
+                    <span className="shrink-0">
+                        {cursorInfo ? `Ln ${cursorInfo.line}, Col ${cursorInfo.col}` : 'Ln 1, Col 1'}
+                    </span>
+                    <span className="theme-text-muted shrink-0">
+                        {cursorInfo ? `${cursorInfo.totalLines} lines` : `${stats.lines} lines`}
+                    </span>
+                    <span className="theme-text-muted shrink-0 hidden sm:inline">
+                        {stats.words} words
+                    </span>
+                    {cursorInfo?.selectedChars ? (
+                        <span className="text-purple-300 shrink-0">{cursorInfo.selectedChars} sel</span>
+                    ) : null}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                    <div className="hidden lg:flex items-center gap-2 theme-text-muted">
+                        {[
+                            ['Ctrl+S', 'save'],
+                            ['Ctrl+Enter', 'build'],
+                            ['Ctrl+/', '%'],
+                            ['Ctrl+B', 'bold'],
+                        ].map(([key, label]) => (
+                            <span key={label} className="flex items-center gap-0.5">
+                                <kbd className="px-1 py-px rounded text-[9px] theme-text-muted font-mono" style={{ background: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)', border: isDarkMode ? '1px solid rgba(255,255,255,0.04)' : '1px solid rgba(0,0,0,0.06)' }}>{key}</kbd>
+                                <span className="opacity-70 text-[9px]">{label}</span>
+                            </span>
+                        ))}
+                    </div>
+                    <button
+                        onClick={reloadFromDisk}
+                        disabled={!filePath || isUntitledFile}
+                        className="p-0.5 rounded hover:bg-black/60 text-gray-500 hover:text-gray-300 disabled:opacity-30"
+                        title="Reload file from disk"
+                    >
+                        <RefreshCw size={12} />
+                    </button>
                 </div>
             </div>
         </div>

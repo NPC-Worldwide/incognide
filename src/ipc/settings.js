@@ -3914,8 +3914,10 @@ function register(ctx) {
                         if (stats.isDirectory() && !entry.name.startsWith('.git') && entry.name !== 'node_modules') {
                             await scanDir(fullPath, depth + 1);
                         } else if (stats.isFile()) {
-                            const ext = path.extname(entry.name).toLowerCase();
-                            if ((ext === '.gguf' || ext === '.ggml') && stats.size > 50 * 1024 * 1024 && !seenPaths.has(fullPath)) {
+                            const lowerName = entry.name.toLowerCase();
+                            const ext = path.extname(lowerName);
+                            const isMmproj = lowerName.startsWith('mmproj') || lowerName.includes('-mmproj') || lowerName.includes('_mmproj');
+                            if ((ext === '.gguf' || ext === '.ggml') && !isMmproj && stats.size > 50 * 1024 * 1024 && !seenPaths.has(fullPath)) {
                                 seenPaths.add(fullPath);
                                 models.push({ name: entry.name, path: fullPath, size: stats.size, modified_at: stats.mtime.toISOString() });
                             }
@@ -4075,8 +4077,10 @@ function register(ctx) {
                                 await scanDirectory(fullPath, depth + 1);
                             }
                         } else if (stats.isFile()) {
-                            const ext = path.extname(entry.name).toLowerCase();
-                            if (ext === '.gguf' || ext === '.ggml' || ext === '.bin') {
+                            const lowerName = entry.name.toLowerCase();
+                            const ext = path.extname(lowerName);
+                            const isMmproj = lowerName.startsWith('mmproj') || lowerName.includes('-mmproj') || lowerName.includes('_mmproj');
+                            if ((ext === '.gguf' || ext === '.ggml' || ext === '.bin') && !isMmproj) {
 
                                 if (ext === '.bin' && entry.name.length < 10) continue;
 

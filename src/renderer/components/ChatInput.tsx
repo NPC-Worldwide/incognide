@@ -10,7 +10,6 @@ import ContextFilesPanel from './ContextFilesPanel';
 import ContextUsageMeter from './ContextUsageMeter';
 import { computeContextUsage, findContextWindow } from '../utils/contextUsage';
 import ModelSelector from './ModelSelector';
-import ToolDropdown from './ToolDropdown';
 
 const getMcpServerDisplayName = (serverPath: string): string => {
     const teamMatch = serverPath.match(/--team\s+(.+)$/);
@@ -199,7 +198,7 @@ const NpcsMenu: React.FC<NpcsMenuProps> = memo(({
         selectedNPCs.length === 0 ? 'NPC' : 'NPCs';
 
     return (
-        <div className="relative flex-1 min-w-0 w-1/3" ref={wrapperRef}>
+        <div className="relative flex-1 min-w-0" ref={wrapperRef}>
             <button
                 className={`w-full h-7 flex items-center justify-center gap-1 rounded-lg text-xs font-medium transition-all duration-200 border px-2 ${
                     selectedNPCs.length > 1
@@ -734,38 +733,7 @@ const ChatInput: React.FC<ChatInputProps> = (props) => {
         }
     };
 
-    useEffect(() => {
-        if (availableMcpServers.length > 0) {
-            setLocalMcpServers(availableMcpServers);
-            const allPaths = availableMcpServers.map((s: any) => s.serverPath).filter(Boolean);
-            setEnabledServers(new Set(allPaths));
-            (async () => {
-                setMcpToolsLoading(true);
-                const allTools: any[] = [];
-                for (const serverPath of allPaths) {
-                    try {
-                        const res = await ensureServerAndListTools(serverPath);
-                        if (!res.error) {
-                            const serverLabel = getFileName(serverPath)?.replace(/\.py$/, '') || serverPath;
-                            const newTools = (res.tools || []).map((t: any) => ({
-                                ...t,
-                                _source: t._source || `mcp:${serverLabel}`,
-                                _serverPath: serverPath,
-                            }));
-                            const existingNames = new Set(allTools.map((t: any) => t.function?.name));
-                            const unique = newTools.filter((t: any) => !existingNames.has(t.function?.name));
-                            allTools.push(...unique);
-                        }
-                    } catch (err: any) {
-                        console.error('[MCP] Failed to load tools from server:', err);
-                    }
-                }
-                setAvailableMcpTools(allTools);
-                setSelectedMcpTools(allTools.map((t: any) => t.function?.name).filter(Boolean));
-                setMcpToolsLoading(false);
-            })();
-        }
-    }, [availableMcpServers]);
+    // Chat mode has no tools — do not eagerly probe MCP servers on mount.
 
     const [jinxSearch, setJinxSearch] = useState('');
     const jinxSearchRef = useRef<HTMLInputElement>(null);
@@ -1389,7 +1357,7 @@ const ChatInput: React.FC<ChatInputProps> = (props) => {
                                     if (shouldBroadcast) {
                                         onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                                     } else {
-                                        handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                        handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: [], selectedMcpTools: [], contextFiles, paneId });
                                         setLocalInput('');
                                         setUploadedFiles([]);
                                         setUsedVoiceInput(false);
@@ -1420,7 +1388,7 @@ const ChatInput: React.FC<ChatInputProps> = (props) => {
                             if (shouldBroadcast) {
                                 onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                             } else {
-                                handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: [], selectedMcpTools: [], contextFiles, paneId });
                                 setLocalInput('');
                                 setUploadedFiles([]);
                                 setUsedVoiceInput(false);
@@ -1594,7 +1562,7 @@ const ChatInput: React.FC<ChatInputProps> = (props) => {
                                         if (shouldBroadcast && canSend) {
                                             onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                                         } else {
-                                            handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                            handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: [], selectedMcpTools: [], contextFiles, paneId });
                                             setLocalInput('');
                                             setUploadedFiles([]);
                                             setUsedVoiceInput(false);
@@ -1635,27 +1603,9 @@ const ChatInput: React.FC<ChatInputProps> = (props) => {
                         error={npcsError}
                         broadcastMode={broadcastMode}
                         onToggleBroadcast={() => setBroadcastMode(!broadcastMode)}
-                        onOpen={() => { if (showJinxDropdown) setShowJinxDropdown(false); }}
                     />
 
-                    <div className="relative flex-1 min-w-0 w-1/3">
-                        <ToolDropdown
-                            tools={jinxesToDisplay}
-                            selectedTool={selectedJinx}
-                            onSelectTool={(tool) => {
-                                setSelectedJinx(tool);
-                                setExecutionMode('tool_agent');
-                            }}
-                            onClearTool={() => {
-                                setSelectedJinx(null);
-                                setExecutionMode('chat');
-                            }}
-                            loading={false}
-                            className="w-full"
-                        />
-                    </div>
-
-                    <div className="relative flex-1 min-w-0 w-1/3">
+                    <div className="relative flex-1 min-w-0">
                         <ModelSelector
                             availableModels={modelsToDisplay}
                             selectedModel={currentModel}

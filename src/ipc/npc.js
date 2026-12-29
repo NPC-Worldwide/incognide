@@ -1141,23 +1141,34 @@ function register(ctx) {
     }
   });
 
+  const mcpToolsInFlight = new Map();
   ipcMain.handle('mcp:listTools', async (event, { serverPath, conversationId, npc, selected, currentPath } = {}) => {
     if (!serverPath) return { tools: [], error: null };
-    try {
-      const params = new URLSearchParams();
-      if (serverPath) params.append('mcpServerPath', serverPath);
-      if (conversationId) params.append('conversationId', conversationId);
-      if (npc) params.append('npc', npc);
-      if (currentPath) params.append('currentPath', currentPath);
-      if (selected && selected.length) params.append('selected', selected.join(','));
-      const res = await fetch(`${BACKEND_URL}/api/mcp_tools?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-      return { tools: json.tools || [], error: null };
-    } catch (err) {
-      console.error('Error listing MCP tools', err);
-      return { tools: [], error: err.message };
+    const params = new URLSearchParams();
+    if (serverPath) params.append('mcpServerPath', serverPath);
+    if (conversationId) params.append('conversationId', conversationId);
+    if (npc) params.append('npc', npc);
+    if (currentPath) params.append('currentPath', currentPath);
+    if (selected && selected.length) params.append('selected', selected.join(','));
+    const cacheKey = params.toString();
+    if (mcpToolsInFlight.has(cacheKey)) {
+      return mcpToolsInFlight.get(cacheKey);
     }
+    const promise = (async () => {
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/mcp_tools?${cacheKey}`);
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+        return { tools: json.tools || [], error: null };
+      } catch (err) {
+        console.error('Error listing MCP tools', err);
+        return { tools: [], error: err.message };
+      } finally {
+        mcpToolsInFlight.delete(cacheKey);
+      }
+    })();
+    mcpToolsInFlight.set(cacheKey, promise);
+    return promise;
   });
 
   ipcMain.handle('mcp:addIntegration', async (event, { integrationId, serverScript, envVars, name } = {}) => {

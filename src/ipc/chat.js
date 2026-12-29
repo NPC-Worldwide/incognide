@@ -307,6 +307,14 @@ function register(ctx) {
     for (const [streamId, entry] of activeStreams.entries()) {
       const entrySender = entry.sender || entry.eventSender;
       if (entrySender !== sender) continue;
+      // Preserve in-progress chat/agent streams so a refreshed window can re-attach
+      // and drain buffered chunks live (orphaned ones are reclaimed after TTL).
+      if (entry.conversationId && Array.isArray(entry.buffer)) {
+        entry.sender = null;
+        if (!entry.disconnectedAt) entry.disconnectedAt = Date.now();
+        log(`[Main Process] Detached stream ${streamId} (conversation ${entry.conversationId}) for live re-attach after renderer reload.`);
+        continue;
+      }
       try {
         if (entry.stream && typeof entry.stream.destroy === 'function') {
           entry.stream.destroy();
@@ -685,7 +693,10 @@ function register(ctx) {
           const mp = (m.provider || '').toLowerCase();
           return mp === normalizedProvider || mp.startsWith(`${normalizedProvider}_`) || mp.endsWith(`_${normalizedProvider}`);
         });
-        return { models: filtered.map((m) => ({ id: m.value || m.id || m.name, name: m.display_name || m.value || m.id || m.name, provider: m.provider, context_window: m.context_window })) };
+        return { models: filtered.map((m) => {
+          const cleanId = m.value || m.id || (typeof m.name === 'string' ? m.name.split(' | ')[0].trim() : m.name);
+          return { id: cleanId, name: cleanId, display_name: m.display_name || cleanId, provider: m.provider, context_window: m.context_window };
+        }) };
       }
     } catch {}
     return { models: [], error: direct.error || 'No models found' };
@@ -1023,20 +1034,54 @@ function register(ctx) {
       let apiUrlOverride = null;
       let apiKeyOverride = null;
 
-      if (customProviders[provider]) {
-        const cp = customProviders[provider];
-        let apiKey = process.env[cp.api_key_var];
-        if (!apiKey) apiKey = findApiKeyInShellConfigs(cp.api_key_var);
-        if (apiKey) {
-          apiKeyOverride = apiKey;
-          apiUrlOverride = cp.base_url;
-          // Strip provider prefix from model value if present
-          const prefix = `${data.provider}/`;
-          if (model && model.startsWith(prefix)) {
-            model = model.slice(prefix.length);
+      // Check custom_providers.yaml first, then models.yaml
+      let providerConfig = customProviders[provider];
+      if (!providerConfig) {
+        try {
+          const userModelsRaw = await fsPromises
+            .readFile(path.join(INCOGNIDE_HOME, 'models.yaml'), 'utf8')
+            .catch(() => null);
+          if (userModelsRaw) {
+            const parsedUser = yaml.load(userModelsRaw) || {};
+            const userProviders = Array.isArray(parsedUser.providers) ? parsedUser.providers : [];
+            const match = userProviders.find(p => String(p?.name || p?.provider || '').trim().toLowerCase() === String(provider || '').trim().toLowerCase());
+            if (match) {
+              providerConfig = {
+                base_url: match.api_url || match.base_url,
+                api_key: match.api_key,
+                api_key_var: match.api_key_var,
+              };
+            }
           }
-          log(`[Main Process] Custom provider '${data.provider}' resolved to openai-like endpoint: ${apiUrlOverride}`);
+        } catch (e) {
+          log('[Main Process] Error checking models.yaml for provider config:', e.message);
         }
+      }
+
+      if (providerConfig) {
+        let apiKey = providerConfig.api_key;
+        if (!apiKey && providerConfig.api_key_var) {
+          apiKey = process.env[providerConfig.api_key_var] || findApiKeyInShellConfigs(providerConfig.api_key_var);
+        }
+        apiUrlOverride = providerConfig.base_url || providerConfig.api_url || null;
+        apiKeyOverride = apiKey || 'not-needed';
+        // Strip provider prefix from model value if present
+        const prefix = `${data.provider}/`;
+        if (model && model.startsWith(prefix)) {
+          model = model.slice(prefix.length);
+        }
+        log(`[Main Process] Provider '${data.provider}' resolved to endpoint: ${apiUrlOverride}`);
+      } else if (data.api_url) {
+        apiUrlOverride = data.api_url;
+        apiKeyOverride = data.api_key || 'not-needed';
+      } else if (provider === 'llamacpp') {
+        apiUrlOverride = 'http://localhost:8080/v1';
+        apiKeyOverride = 'not-needed';
+        const prefix = `${data.provider}/`;
+        if (model && model.startsWith(prefix)) {
+          model = model.slice(prefix.length);
+        }
+        log(`[Main Process] llamacpp defaulting to endpoint: ${apiUrlOverride}`);
       }
 
       // OrcaRouter is a first-class provider, resolved from the single
@@ -1189,6 +1234,8 @@ function register(ctx) {
         commandstr,
         currentPath: data.currentPath,
         conversationId: data.conversationId,
+        ...(data.windowId ? { windowId: data.windowId } : {}),
+        ...(Array.isArray(data.paneSnapshot) ? { paneSnapshot: data.paneSnapshot } : {}),
         ...(model ? { model } : {}),
         ...(provider ? { provider } : {}),
         npc: data.npc,
@@ -1198,6 +1245,8 @@ function register(ctx) {
         isResend: data.isRerun || false,
         jinxes: data.jinxes || [],
         tools: data.tools || [],
+        ...(Array.isArray(data.mcpServerPaths) ? { mcpServerPaths: data.mcpServerPaths.filter(p => p && p !== '__npc__') } : {}),
+        ...(Array.isArray(data.selectedMcpTools) ? { selectedMcpTools: data.selectedMcpTools } : {}),
         registered_teams: registeredTeams,
         messages: conversationMessages,
         __debug_registered_teams: registeredTeams,
@@ -1295,10 +1344,21 @@ function register(ctx) {
               return;
             }
             e.disconnectedAt = null;
-            sender.send('stream-data', {
-              streamId: capturedStreamId,
-              chunk: chunk.toString()
-            });
+            try {
+              sender.send('stream-data', {
+                streamId: capturedStreamId,
+                chunk: chunk.toString()
+              });
+            } catch {
+              // Renderer started reloading mid-send; detach and buffer this chunk.
+              e.sender = null;
+              if (!e.disconnectedAt) e.disconnectedAt = Date.now();
+              e.buffer.push(chunk.toString());
+              if (e.buffer.length > STREAM_BUFFER_CAP) {
+                e.buffer.shift();
+                log(`[Main Process] Stream ${capturedStreamId} buffer capped at ${STREAM_BUFFER_CAP} (overflow dropping oldest).`);
+              }
+            }
           });
 
           let streamCompleteSent = false;
@@ -1410,6 +1470,7 @@ function register(ctx) {
     if (event.sender.isDestroyed()) return { ok: false };
     entry.sender = event.sender;
     entry.disconnectedAt = null;
+    ensureSenderCleanup(event.sender);
 
     // Drain buffered chunks (post-disconnect output) through the normal stream-data path.
     if (entry.buffer && entry.buffer.length) {

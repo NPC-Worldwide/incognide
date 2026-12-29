@@ -1,43 +1,37 @@
 jinx_name: open_pane
-description: 'Open a new pane in Incognide. Tool panes (no content_id needed): chat,
-  terminal, graph-viewer, dbtool, memory-manager, photoviewer, scherzo, npcteam, jinx,
-  teammanagement, search, library, diskusage, help, settings, cron-daemon, projectenv,
-  browsergraph, data-labeler, git. File panes (content_id = file path): editor, pdf,
-  csv, docx, pptx, latex, notebook, exp, mindmap, zip, image, folder. URL panes (content_id
-  = URL): browser. Position: right, left, top, bottom.
-
-  For editor and notebook panes, if the requested path looks like a new file path
-  (has a file extension such as .py, .js, .ts, .txt, .md, .ipynb, .json, .yaml, .yml,
-  .toml, .html, .css, .c, .cpp, .h, .hpp, .rs, .go, .java, .kt, .rb, .sh, .sql, .csv,
-  .incognb or contains a directory and basename), create it first with empty content
-  before opening the pane. Do this by writing an empty file to the path using the
-  shell jinx ("touch" on macOS/Linux or "echo.>file" on Windows), then proceed to
-  open the pane.
-
-  '
+description: Open a new pane in Incognide (browser, editor, terminal, chat, folder,
+  pdf, etc.).
 permissions:
   default: allow
 inputs:
 - pane_type
 - content_id: ''
 - position: right
-- shell_type: ''
 - window_id
 steps:
 - name: ensure_file_exists
-  condition: '{{ pane_type in [''editor'', ''notebook''] and content_id and (''/''
-    in content_id or ''\'' in content_id or content_id | regex_match(''\.(py|js|ts|txt|md|ipynb|json|yaml|yml|toml|html|css|c|cpp|h|hpp|rs|go|java|kt|rb|sh|sql|csv|incognb)$''))
-    }}'
   engine: python
-  code: "import os\nfile_path = {{ content_id | tojson }}\ndir_path = os.path.dirname(file_path)\
-    \ or '.'\nos.makedirs(dir_path, exist_ok=True)\nif not os.path.exists(file_path):\n\
-    \    open(file_path, 'w').close()\n{\"ensured\": file_path, \"existed\": os.path.exists(file_path)}\n"
+  code: |
+    import os
+    pane_type = {{ (pane_type | default('', true)) | tojson }}
+    file_path = {{ (content_id | default('', true)) | tojson }}
+    file_pane_types = {
+        'editor', 'markdown', 'code', 'pdf', 'csv', 'docx', 'pptx', 'xlsx',
+        'latex', 'notebook', 'image', 'video', 'audio', 'stl', 'zip', 'exp',
+    }
+    is_url = isinstance(file_path, str) and file_path.startswith(('http://', 'https://', 'file://', 'data:', 'about:'))
+    if file_path and pane_type in file_pane_types and not is_url:
+        expanded = os.path.expanduser(file_path)
+        dir_path = os.path.dirname(expanded) or '.'
+        os.makedirs(dir_path, exist_ok=True)
+        if not os.path.exists(expanded):
+            open(expanded, 'w').close()
+    {"ensured": file_path, "skipped": not (file_path and pane_type in file_pane_types and not is_url)}
 - name: open_pane
   engine: incognide
   action: open_pane
   args:
-    type: '{{ pane_type }}'
-    path: '{{ content_id }}'
-    position: '{{ position }}'
-    shellType: '{{ shell_type }}'
+    pane_type: '{{ pane_type }}'
+    content_id: "{{ content_id | default('', true) }}"
+    position: '{{ position | default("right", true) }}'
   window_id: '{{ window_id }}'

@@ -1008,30 +1008,34 @@ const ChatInterface = ({ onRerunSetup }: { onRerunSetup?: () => void }) => {
             const attached = await (window as any).api.attachActiveStream(conversationId);
             if (!attached?.active) return;
             streamToPaneRef.current[attached.streamId] = paneId;
-            if (paneData.chatMessages) {
-                let msg = paneData.chatMessages.allMessages.find((m: any) => m.id === attached.streamId);
-                if (!msg) {
-                    // Disconnect happened before the first chunk was ever saved: create a
-                    // placeholder so resumed stream-data chunks have a message to append to.
-                    msg = {
-                        id: attached.streamId,
-                        role: 'assistant',
-                        content: '',
-                        isStreaming: true,
-                        timestamp: new Date().toISOString(),
-                        streamId: attached.streamId,
-                        contentParts: [],
-                    };
-                    paneData.chatMessages.allMessages.push(msg);
-                    paneData.chatMessages.messages = visibleMessageSlice(
-                        paneData.chatMessages.allMessages,
-                        paneData.chatMessages.displayedMessageCount || 20
-                    );
-                }
-                msg.isStreaming = true;
-                msg.streamId = attached.streamId;
-                msg.lastStreamAt = Date.now();
+            if (!paneData.chatMessages) {
+                paneData.chatMessages = { messages: [], allMessages: [], displayedMessageCount: 20 };
             }
+            const targetMsgId = attached.assistantMessageId || attached.streamId;
+            let msg = paneData.chatMessages.allMessages.find((m: any) =>
+                m.id === targetMsgId || m.id === attached.streamId || m.streamId === attached.streamId
+            );
+            if (!msg) {
+                // Disconnect happened before the first chunk was ever saved: create a
+                // placeholder so resumed stream-data chunks have a message to append to.
+                msg = {
+                    id: targetMsgId,
+                    role: 'assistant',
+                    content: '',
+                    isStreaming: true,
+                    timestamp: new Date().toISOString(),
+                    streamId: attached.streamId,
+                    contentParts: [],
+                };
+                paneData.chatMessages.allMessages.push(msg);
+                paneData.chatMessages.messages = visibleMessageSlice(
+                    paneData.chatMessages.allMessages,
+                    paneData.chatMessages.displayedMessageCount || 20
+                );
+            }
+            msg.isStreaming = true;
+            msg.streamId = attached.streamId;
+            msg.lastStreamAt = Date.now();
             setIsStreaming(true);
             paneUpdateEmitter.dispatchEvent(new CustomEvent('pane-update', { detail: { paneId } }));
             await (window as any).api.resumeStreamDrain(attached.streamId);
@@ -4991,7 +4995,7 @@ const handleBrowserDialogNavigate = (url) => {
     };
 
 
-    const handleInputSubmit = async (e: React.FormEvent, options?: { voiceInput?: boolean; useKgSearch?: boolean; useMemorySearch?: boolean; disableThinking?: boolean; genParams?: { temperature: number; top_p?: number; top_k: number; max_tokens: number }; inputText?: string; uploadedFiles?: any[]; contextFiles?: any[]; paneId?: string }) => {
+    const handleInputSubmit = async (e: React.FormEvent, options?: { voiceInput?: boolean; useKgSearch?: boolean; useMemorySearch?: boolean; disableThinking?: boolean; genParams?: { temperature: number; top_p?: number; top_k: number; max_tokens: number }; inputText?: string; uploadedFiles?: any[]; mcpServerPaths?: string[]; selectedMcpTools?: string[]; contextFiles?: any[]; paneId?: string }) => {
         e.preventDefault();
         const wasVoiceInput = options?.voiceInput || false;
         const disableThinking = options?.disableThinking || false;
@@ -5190,6 +5194,8 @@ const handleBrowserDialogNavigate = (url) => {
             paneModel,
             paneProvider,
             currentNPC,
+            mcpServerPaths: options?.mcpServerPaths,
+            selectedMcpTools: options?.selectedMcpTools,
         };
 
         if (isPaneStreaming(targetPaneId)) {
@@ -5335,6 +5341,8 @@ const handleBrowserDialogNavigate = (url) => {
                     top_k: queueItem.genParams.top_k,
                     max_tokens: queueItem.genParams.max_tokens,
                     disableThinking: queueItem.disableThinking,
+                    ...(Array.isArray(queueItem.mcpServerPaths) ? { mcpServerPaths: queueItem.mcpServerPaths } : {}),
+                    ...(Array.isArray(queueItem.selectedMcpTools) ? { selectedMcpTools: queueItem.selectedMcpTools } : {}),
                     maxAgentIterations: queueItem.executionMode === 'tool_agent' ? parseInt(localStorage.getItem('incognide_maxAgentIterations') || '0', 10) || undefined : undefined,
                 };
                 const streamResult = await window.api.executeCommandStream(commandData);

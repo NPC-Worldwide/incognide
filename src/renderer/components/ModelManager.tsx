@@ -229,7 +229,8 @@ const ModelManager = ({ onStartChat, onOpenModelsYaml }: { onStartChat?: (model:
             // re-scanned at runtime by the model selector.
             const normalize = (list: any): string[] =>
                 (Array.isArray(list) ? list : [])
-                    .map((m: any) => (typeof m === 'string' ? m : (m?.name || m?.id || m?.filename || m?.value)))
+                    .map((m: any) => (typeof m === 'string' ? m : (m?.id || m?.value || m?.filename || m?.name)))
+                    .map((s: any) => (typeof s === 'string' ? s.split(' | ')[0].trim() : ''))
                     .filter(Boolean);
             let models: string[] = [];
             if (p.local) {
