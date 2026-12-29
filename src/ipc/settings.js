@@ -3890,6 +3890,99 @@ function register(ctx) {
     omlx:     { port: 8000,  tagsUrl: 'http://127.0.0.1:8000/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
   };
 
+
+// Robust cross-platform discovery of llama.cpp executables. On Windows we also
+// walk PATH directories directly because users often add the folder containing
+// llama-server.exe/llama-cli.exe to PATH, and 'where' may not resolve it.
+function findLlamaCppBinaries() {
+  const candidates = [
+    'llama-server', 'llama-cli',
+    'llama-server.exe', 'llama-cli.exe',
+    'llama.cpp-server', 'llama.cpp-cli',
+    'main', 'main.exe',
+    'server', 'server.exe',
+  ];
+  const found = new Set();
+  const lowerCandidates = candidates.map(c => c.toLowerCase());
+
+  // 1) PATH lookup via system command
+  for (const base of candidates) {
+    try {
+      const resolved = execSync(
+        process.platform === 'win32' ? `where ${base}` : `which ${base}`,
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }
+      );
+      for (const line of resolved.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed && fs.existsSync(trimmed)) found.add(path.resolve(trimmed));
+      }
+    } catch {}
+  }
+
+  // 2) Direct scan of PATH entries (catches .exe files in folders on Windows PATH)
+  const rawPath = process.env.PATH || process.env.Path || '';
+  const pathDirs = rawPath.split(process.platform === 'win32' ? ';' : ':');
+  for (const dir of pathDirs) {
+    if (!dir) continue;
+    try {
+      const entries = fs.readdirSync(dir);
+      for (const entry of entries) {
+        const lower = entry.toLowerCase();
+        const name = path.basename(entry, path.extname(entry)).toLowerCase();
+        if (lowerCandidates.some(c => c === lower || c === name)) {
+          const full = path.join(dir, entry);
+          if (fs.existsSync(full)) found.add(path.resolve(full));
+        }
+      }
+    } catch {}
+  }
+
+  // 3) Common install locations
+  const commonDirs = [
+    path.join(os.homedir(), 'llama.cpp'),
+    path.join(os.homedir(), 'llama.cpp', 'build', 'bin'),
+    path.join(os.homedir(), 'llama.cpp', 'bin'),
+    path.join(os.homedir(), 'projects', 'llama.cpp'),
+    path.join(os.homedir(), 'projects', 'llama.cpp', 'build', 'bin'),
+    path.join(os.homedir(), '.local', 'bin'),
+    path.join(os.homedir(), '.local', 'llama.cpp', 'bin'),
+    '/usr/local/bin',
+    '/opt/llama.cpp/bin',
+    '/opt/llama.cpp',
+    '/opt/homebrew/bin',
+    ...(process.platform === 'win32' ? [
+      'C:\\llama.cpp',
+      'C:\\llama.cpp\\bin',
+      'C:\\llama.cpp\\build\\bin',
+      'C:\\Program Files\\llama.cpp',
+      'C:\\Program Files\\llama.cpp\\bin',
+      'C:\\Program Files (x86)\\llama.cpp',
+      'C:\\ProgramData\\llama.cpp',
+      'C:\\tools\\llama.cpp',
+      path.join(process.env.LOCALAPPDATA || os.homedir(), 'llama.cpp'),
+      path.join(process.env.LOCALAPPDATA || os.homedir(), 'llama.cpp', 'bin'),
+    ] : []),
+  ];
+  for (const dir of commonDirs) {
+    if (!fs.existsSync(dir)) continue;
+    try {
+      const entries = fs.readdirSync(dir);
+      for (const entry of entries) {
+        const lower = entry.toLowerCase();
+        const name = path.basename(entry, path.extname(entry)).toLowerCase();
+        if (lowerCandidates.some(c => c === lower || c === name)) {
+          const full = path.join(dir, entry);
+          try {
+            if (fs.statSync(full).isFile()) found.add(path.resolve(full));
+          } catch {}
+        }
+      }
+    } catch {}
+  }
+
+  return Array.from(found).filter(p => fs.existsSync(p));
+}
+
   ipcMain.handle('scan-local-models', async (event, provider) => {
     try {
         const homeDir = os.homedir();
@@ -3960,7 +4053,19 @@ function register(ctx) {
             } catch {}
         }
 
-        return { models };
+        const result = { models };
+        if (provider === 'llamacpp' || provider === 'gguf') {
+            const binaries = findLlamaCppBinaries();
+            result.binaries = binaries;
+            if (binaries.length === 0) {
+                result.status = 'no_binary';
+            } else if (!models.length) {
+                result.status = 'binary_no_models';
+            } else {
+                result.status = 'ready';
+            }
+        }
+        return result;
     } catch (err) {
         console.error('Error scanning local models:', err);
         return { models: [], error: err.message };
@@ -4005,7 +4110,9 @@ function register(ctx) {
             } else if (provider === 'lmstudio') {
                 installed = hasBin('lms') || appExists('LM Studio.app');
             } else if (provider === 'llamacpp') {
-                installed = hasBin('llama-server') || hasBin('llama-cli') || hasBin('koboldcpp');
+                const binaries = findLlamaCppBinaries();
+                installed = binaries.length > 0;
+                return { running, installed, binaries };
             } else if (provider === 'omlx') {
                 installed = hasBin('omlx') || appExists('oMLX.app') || appExists('OMLX.app');
             }
