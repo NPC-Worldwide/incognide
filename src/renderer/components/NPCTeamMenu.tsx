@@ -84,6 +84,7 @@ const NPCTeamMenu = ({
     const [availableModels, setAvailableModels] = useState<any[]>([]);
     const [modelsLoading, setModelsLoading] = useState(false);
     const [modelsError, setModelsError] = useState<string | null>(null);
+    const [providerStatuses, setProviderStatuses] = useState<Record<string, string>>({});
     const [activeTab, setActiveTab] = useState<'agents' | 'models'>('agents');
 
 
@@ -394,6 +395,9 @@ const NPCTeamMenu = ({
             const response = await window.api.getAvailableModels(teamKey || currentPath);
             const models = Array.isArray(response) ? response : response?.models || [];
             setAvailableModels(models);
+            if (response?.provider_statuses) {
+                setProviderStatuses(response.provider_statuses);
+            }
             return models;
         } catch (err: any) {
             console.error('[NPCTeamMenu] Failed to load models:', err);
@@ -657,17 +661,30 @@ const NPCTeamMenu = ({
                                         onProviderChange={(v) => setEditedNpc(prev => ({ ...prev, provider: v }))}
                                         onDirectiveChange={(v) => handleInputChange('primary_directive', v)}
                                         renderModelSelector={(value, onChange) => (
-                                            <ModelSelector
-                                                availableModels={availableModels}
-                                                selectedModel={value}
-                                                onSelect={(m) => {
-                                                    onChange(m.value);
-                                                    handleModelChange(m);
-                                                }}
-                                                loading={modelsLoading}
-                                                error={modelsError}
-                                                onModelsChanged={loadAvailableModels}
-                                            />
+                                            <>
+                                                <ModelSelector
+                                                    availableModels={availableModels}
+                                                    selectedModel={value}
+                                                    onSelect={(m) => {
+                                                        onChange(m.value);
+                                                        handleModelChange(m);
+                                                    }}
+                                                    loading={modelsLoading}
+                                                    error={modelsError}
+                                                    onModelsChanged={loadAvailableModels}
+                                                />
+                                                {Object.keys(providerStatuses).length > 0 && (
+                                                    <div className="mt-2 text-xs bg-red-900/20 border border-red-500/30 rounded p-2 space-y-1">
+                                                        <p className="font-semibold text-red-400">Provider Warnings</p>
+                                                        {Object.entries(providerStatuses).map(([prov, err]) => (
+                                                            <div key={prov} className="flex justify-between">
+                                                                <span className="capitalize">{prov}</span>
+                                                                <span className="text-red-300 font-mono truncate ml-2" title={err}>{err}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </>
                                         )}
                                     />
                                 </div>
@@ -692,7 +709,7 @@ const NPCTeamMenu = ({
                                         className="flex items-center gap-2 px-3 py-1.5 rounded text-sm theme-bg-secondary theme-text-primary theme-border border hover:bg-white/5 min-w-[200px] w-auto max-w-[25vw]"
                                     >
                                         <Zap size={14} className="text-blue-400" />
-                                        <span className="flex-1 truncate text-left">Add Jinx Pattern</span>
+                                        <span className="flex-1 truncate text-left">Attach Tool</span>
                                         <ChevronDown size={12} className={`transition-transform flex-shrink-0 ${jinxDropdownOpen ? 'rotate-180' : ''}`} />
                                     </button>
                                     {jinxDropdownOpen && createPortal(
@@ -1060,7 +1077,7 @@ const JinxDropdown = ({
             <div className="px-2 py-1.5 border-b theme-border">
                 <input
                     type="text"
-                    placeholder="Search jinxes..."
+                    placeholder="Search tools..."
                     className="w-full theme-input border theme-border rounded px-2 py-1 text-xs theme-text-primary placeholder-gray-500 focus:outline-none focus:border-blue-500/50"
                     value={jinxDropdownSearch}
                     onChange={(e) => setJinxDropdownSearch(e.target.value)}

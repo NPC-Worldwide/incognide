@@ -1914,7 +1914,7 @@ const renderSkillsSidebarPanel = () => {
             >
                 <ChevronRight size={10} className={`theme-text-muted mr-1 transition-transform ${skillsPanelOpen ? 'rotate-90' : ''}`} />
                 <Zap size={12} className="text-purple-400 mr-1.5" />
-                <span className="text-[10px] font-medium text-purple-300">Skills & Jinxes</span>
+                <span className="text-[10px] font-medium text-purple-300">Skills & Tools</span>
                 {sidebarJinxes.length > 0 && (
                     <span className="ml-1.5 text-[9px] bg-purple-500/20 text-purple-400 px-1 rounded-full">
                         {sidebarJinxes.length}
@@ -3219,7 +3219,7 @@ const renderWebsiteList = () => {
             actions.push({ label: 'Edit NPC', icon: Bot, onClick: () => { handleFileClick(path); setSidebarItemContextMenuPos(null); } });
         }
         if (ext === 'jinx') {
-            actions.push({ label: 'Edit Jinx', icon: Zap, onClick: () => { handleFileClick(path); setSidebarItemContextMenuPos(null); } });
+            actions.push({ label: 'Edit Tool', icon: Zap, onClick: () => { handleFileClick(path); setSidebarItemContextMenuPos(null); } });
         }
         if (['md', 'html', 'htm'].includes(ext)) {
             actions.push({ label: 'Preview', icon: Eye, onClick: () => { handleFileClick(path); setSidebarItemContextMenuPos(null); } });

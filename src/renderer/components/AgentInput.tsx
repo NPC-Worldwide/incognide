@@ -706,6 +706,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
     const [contextFilesCollapsed, setContextFilesCollapsed] = useState(true);
     const [selectedMcpTools, setSelectedMcpTools] = useState<string[]>([]);
     const [availableMcpTools, setAvailableMcpTools] = useState<any[]>([]);
+    const toolsSelectionReadyRef = useRef(false);
     const [mcpToolsLoading, setMcpToolsLoading] = useState(false);
     const [mcpToolsError, setMcpToolsError] = useState<any>(null);
     const [showMcpServersDropdown, setShowMcpServersDropdown] = useState(false);
@@ -826,6 +827,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                 setAvailableMcpTools(npcToolDefs);
                 const npcToolNames = npcTools.filter((t: any) => t.enabled).map((t: any) => t.name);
                 initialEnabledToolNamesRef.current = npcToolNames;
+                toolsSelectionReadyRef.current = true;
                 setSelectedMcpTools(npcToolNames);
                 setEnabledServers(new Set(['__npc__']));
             }
@@ -878,6 +880,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                 }
             }
             setAvailableMcpTools(allTools);
+            toolsSelectionReadyRef.current = true;
             setSelectedMcpTools(allTools.map((t: any) => t.function?.name).filter(Boolean));
             setMcpToolsLoading(false);
         })();
@@ -1570,7 +1573,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                                     if (shouldBroadcast) {
                                         onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                                     } else {
-                                        handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                        handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: toolsSelectionReadyRef.current && selectedMcpTools.length === 0 ? [] : Array.from(enabledServers).filter(p => p && p !== '__npc__'), selectedMcpTools: toolsSelectionReadyRef.current ? selectedMcpTools : undefined, contextFiles, paneId });
                                         setLocalInput('');
                                         setUploadedFiles([]);
                                         setUsedVoiceInput(false);
@@ -1601,7 +1604,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                             if (shouldBroadcast) {
                                 onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                             } else {
-                                handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: toolsSelectionReadyRef.current && selectedMcpTools.length === 0 ? [] : Array.from(enabledServers).filter(p => p && p !== '__npc__'), selectedMcpTools: toolsSelectionReadyRef.current ? selectedMcpTools : undefined, contextFiles, paneId });
                                 setLocalInput('');
                                 setUploadedFiles([]);
                                 setUsedVoiceInput(false);
@@ -1690,7 +1693,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                                                 if (shouldBroadcast) {
                                                     onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                                                 } else {
-                                                    handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                                    handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: toolsSelectionReadyRef.current && selectedMcpTools.length === 0 ? [] : Array.from(enabledServers).filter(p => p && p !== '__npc__'), selectedMcpTools: toolsSelectionReadyRef.current ? selectedMcpTools : undefined, contextFiles, paneId });
                                                     setLocalInput('');
                                                     setUploadedFiles([]);
                                                     setUsedVoiceInput(false);
@@ -1823,7 +1826,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                                         if (shouldBroadcast && canSend) {
                                             onBroadcast(selectedModels, selectedNPCs, localInput, uploadedFiles); setLocalInput(''); setUploadedFiles([]);
                                         } else {
-                                            handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: Array.from(enabledServers), selectedMcpTools, contextFiles, paneId });
+                                            handleInputSubmit(e, { voiceInput: usedVoiceInput, disableThinking, genParams, inputText: localInput, uploadedFiles, mcpServerPaths: toolsSelectionReadyRef.current && selectedMcpTools.length === 0 ? [] : Array.from(enabledServers).filter(p => p && p !== '__npc__'), selectedMcpTools: toolsSelectionReadyRef.current ? selectedMcpTools : undefined, contextFiles, paneId });
                                             setLocalInput('');
                                             setUploadedFiles([]);
                                             setUsedVoiceInput(false);
@@ -1876,6 +1879,7 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                             tools={agentTools}
                             selectedTools={selectedMcpTools}
                             onToggleTool={(tool, selected) => {
+                                toolsSelectionReadyRef.current = true;
                                 setSelectedMcpTools(prev => {
                                     const names = new Set(prev);
                                     if (selected) names.add(tool.name);
@@ -1883,7 +1887,16 @@ const AgentInput: React.FC<AgentInputProps> = (props) => {
                                     return Array.from(names);
                                 });
                             }}
+                            onSelectAll={() => {
+                                toolsSelectionReadyRef.current = true;
+                                setSelectedMcpTools(agentTools.map((t: any) => t.name).filter(Boolean));
+                            }}
+                            onDeselectAll={() => {
+                                toolsSelectionReadyRef.current = true;
+                                setSelectedMcpTools([]);
+                            }}
                             onClearTool={() => {
+                                toolsSelectionReadyRef.current = true;
                                 setSelectedMcpTools(initialEnabledToolNamesRef.current);
                             }}
                             loading={npcToolsLoading}

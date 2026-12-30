@@ -790,7 +790,7 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
                                                 </select>
                                             </div>
                                             <div className="text-[10px]">
-                                                <div className="theme-text-muted mb-0.5">Jinxes ({(npc.jinxes || []).length}):</div>
+                                                <div className="theme-text-muted mb-0.5">Tools ({(npc.jinxes || []).length}):</div>
                                                 <div className="flex flex-wrap gap-1 mb-1">
                                                     {(npc.jinxes || []).map((j: any, i: number) => {
                                                         const jName = typeof j === 'string' ? j : (j?.name || '?');

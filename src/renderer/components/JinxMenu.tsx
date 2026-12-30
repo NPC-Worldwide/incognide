@@ -4,7 +4,7 @@ import { BACKEND_URL } from '../config';
 import yaml from 'js-yaml';
 import {
     Wrench, Loader, ChevronDown, ChevronRight, X, Save, Plus, Trash2,
-    FolderTree, Play, History, CheckCircle, XCircle, Tag
+    FolderTree, Play, History, CheckCircle, XCircle, Tag, Code
 } from 'lucide-react';
 import AutosizeTextarea from './AutosizeTextarea';
 
@@ -24,6 +24,9 @@ const JinxMenu = ({ isOpen, onClose, currentPath, embedded = false, teamKey = un
     const [testRunning, setTestRunning] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
     const [executionHistory, setExecutionHistory] = useState([]);
+    const [yamlMode, setYamlMode] = useState(false);
+    const [yamlText, setYamlText] = useState('');
+    const [yamlError, setYamlError] = useState(null);
 
     useEffect(() => {
         const handleKeyDown = (event) => {
@@ -243,7 +246,18 @@ const labelExecution = async (messageId, label) => {
     const handleStepChange = (index, field, value) => {
         setEditedJinx(prev => {
             const newSteps = [...prev.steps];
-            newSteps[index] = { ...newSteps[index], [field]: value };
+            let nextStep = { ...newSteps[index], [field]: value };
+            // When switching to an engine wrapper, seed a config so the
+            // structured fields below have somewhere to live.
+            if (field === 'engine') {
+                if (value === 'incognide' && !nextStep.config) {
+                    nextStep.config = { action: '', action_args: {}, window_id: '' };
+                }
+                if ((value === 'python' || value === 'bash' || value === 'natural') && nextStep.code == null) {
+                    nextStep.code = '';
+                }
+            }
+            newSteps[index] = nextStep;
             return { ...prev, steps: newSteps };
         });
     };
@@ -335,9 +349,43 @@ const labelExecution = async (messageId, label) => {
         }
     };
 
+    const toggleYamlMode = () => {
+        if (!yamlMode) {
+            try {
+                setYamlText(yaml.dump(editedJinx, { lineWidth: -1, noRefs: true }));
+                setYamlError(null);
+                setYamlMode(true);
+            } catch (e) {
+                setYamlError(String(e));
+            }
+        } else {
+            try {
+                const parsed = yaml.load(yamlText);
+                if (!parsed || typeof parsed !== 'object') throw new Error('YAML must define an object');
+                setEditedJinx(parsed);
+                setYamlError(null);
+                setYamlMode(false);
+            } catch (e) {
+                setYamlError(String(e));
+            }
+        }
+    };
+
     const handleSave = async () => {
+        let jinxToSave = editedJinx;
+        if (yamlMode) {
+            try {
+                const parsed = yaml.load(yamlText);
+                if (!parsed || typeof parsed !== 'object') throw new Error('YAML must define an object');
+                jinxToSave = parsed;
+                setEditedJinx(parsed);
+            } catch (e) {
+                setYamlError(String(e));
+                return;
+            }
+        }
         const response = await window.api.saveJinx({
-            jinx: editedJinx,
+            jinx: jinxToSave,
             currentPath,
             globalPath: teamKey,
         });
@@ -351,7 +399,7 @@ const labelExecution = async (messageId, label) => {
             ? await window.api.getJinxesTeam(teamKey)
             : await window.api.getJinxesProject(currentPath);
         setJinxes(refreshed.jinxes || []);
-        setSelectedJinx(editedJinx);
+        setSelectedJinx(jinxToSave);
     };
 
     if (!isOpen && !embedded) return null;
@@ -442,6 +490,13 @@ const labelExecution = async (messageId, label) => {
                                         </div>
                                         <div className="flex gap-2 mt-6">
                                             <button
+                                                onClick={toggleYamlMode}
+                                                className="theme-button px-3 py-2 rounded text-sm flex items-center gap-2"
+                                                title={yamlMode ? 'Back to form' : 'Edit raw YAML'}
+                                            >
+                                                <Code size={16} /> {yamlMode ? 'Form' : 'YAML'}
+                                            </button>
+                                            <button
                                                 onClick={runTest}
                                                 disabled={testRunning}
                                                 className="theme-button px-3
@@ -462,6 +517,21 @@ const labelExecution = async (messageId, label) => {
                                         </div>
                                     </div>
 
+                                    {yamlMode ? (
+                                        <div className="space-y-2">
+                                            <label className="block text-sm font-semibold theme-text-secondary mb-1">
+                                                Raw Tool Definition (YAML)
+                                            </label>
+                                            <textarea
+                                                className="w-full theme-input p-3 rounded font-mono text-sm min-h-[420px] resize-y"
+                                                value={yamlText}
+                                                onChange={(e) => setYamlText(e.target.value)}
+                                                spellCheck={false}
+                                            />
+                                            {yamlError && <div className="text-xs text-red-400 font-mono">{yamlError}</div>}
+                                        </div>
+                                    ) : (
+                                    <>
                                     <div>
                                         <label className="block text-sm
                                             font-semibold theme-text-secondary mb-1">
@@ -476,7 +546,7 @@ const labelExecution = async (messageId, label) => {
                                                 'description',
                                                 e.target.value
                                             )}
-                                            placeholder="Describe what this jinx does..."
+                                            placeholder="Describe what this tool does..."
                                         />
                                     </div>
 
@@ -637,7 +707,7 @@ const labelExecution = async (messageId, label) => {
                                                 <select
                                                     className="w-full theme-input
                                                         p-2 rounded text-sm"
-                                                    value={step.engine}
+                                                    value={step.engine === 'python' || step.engine === 'bash' || step.engine === 'natural' ? step.engine : 'incognide'}
                                                     onChange={(e) =>
                                                         handleStepChange(
                                                             i,
@@ -647,16 +717,20 @@ const labelExecution = async (messageId, label) => {
                                                     }
                                                 >
                                                     <option value="python">
-                                                        Python
+                                                        Python Script
                                                     </option>
                                                     <option value="bash">
-                                                        Bash
+                                                        Bash Script
                                                     </option>
                                                     <option value="natural">
-                                                        Natural Language
+                                                        LLM Prompt (Natural)
+                                                    </option>
+                                                    <option value="incognide">
+                                                        Incognide UI Action
                                                     </option>
                                                 </select>
-                                                <AutosizeTextarea
+                                                {(step.engine !== 'incognide') && (
+                                                    <AutosizeTextarea
                                                     className="w-full theme-input p-2
                                                         rounded font-mono text-sm
                                                         resize-y min-h-[100px]
@@ -671,9 +745,60 @@ const labelExecution = async (messageId, label) => {
                                                     }
                                                     placeholder={`Enter ${step.engine} code...`}
                                                 />
+                                                )}
+                                                {(step.engine === 'incognide' || (step.engine !== 'python' && step.engine !== 'bash' && step.engine !== 'natural')) && (
+                                                    <div className="space-y-3 p-3 bg-blue-900/20 rounded border border-blue-500/30">
+                                                        <p className="text-xs text-blue-400 font-semibold">Incognide Workspace Action</p>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <div>
+                                                                <label className="block text-[10px] theme-text-secondary mb-1">Action</label>
+                                                                <input
+                                                                    className="w-full theme-input p-2 text-sm"
+                                                                    value={step.config?.action || step.action || ''}
+                                                                    onChange={(e) => handleStepChange(i, 'config', { ...step.config, action: e.target.value })}
+                                                                    placeholder="e.g. open_pane, browser_click"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label className="block text-[10px] theme-text-secondary mb-1">Window ID</label>
+                                                                <input
+                                                                    className="w-full theme-input p-2 text-sm"
+                                                                    value={step.config?.window_id || ''}
+                                                                    onChange={(e) => handleStepChange(i, 'config', { ...step.config, window_id: e.target.value })}
+                                                                    placeholder="Leave empty for active"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            <label className="block text-[10px] theme-text-secondary mb-1">Action Arguments</label>
+                                                            {Object.entries(step.config?.action_args || {})
+                                                                .filter(([k]) => k !== 'action' && k !== 'window_id')
+                                                                .map(([key, val], idx) => (
+                                                                <div key={idx} className="flex gap-2">
+                                                                    <input
+                                                                        className="w-1/3 theme-input p-1 text-xs bg-black/20"
+                                                                        value={key}
+                                                                        disabled
+                                                                    />
+                                                                    <input
+                                                                        className="flex-1 theme-input p-1 text-sm"
+                                                                        value={String(val)}
+                                                                        onChange={(e) => {
+                                                                            const newArgs = { ...step.config?.action_args };
+                                                                            newArgs[key] = e.target.value;
+                                                                            handleStepChange(i, 'config', { ...step.config, action_args: newArgs });
+                                                                        }}
+                                                                    />
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         ))}
                                     </div>
+                                    </>
+                                    )}
                                 </div>
                             </div>
                         ) : (
@@ -701,7 +826,7 @@ const labelExecution = async (messageId, label) => {
                     flex justify-between items-center flex-shrink-0">
                     <h3 className="text-lg font-semibold flex
                         items-center gap-2">
-                        <Wrench className="text-blue-400" /> Tool Editor
+                        <Wrench className="text-blue-400" /> Tools Editor
                     </h3>
                     <div className="flex items-center gap-4">
                         <button
@@ -718,6 +843,23 @@ const labelExecution = async (messageId, label) => {
             </div>
         </div>
     );
+};
+
+const engineBadge = (jinx: any) => {
+    const engines = (jinx?.steps || []).map((s: any) => s?.engine).filter(Boolean);
+    const primary = engines[0];
+    const label = !primary ? 'tool'
+        : primary === 'python' ? 'py'
+        : primary === 'bash' ? 'sh'
+        : primary === 'natural' ? 'llm'
+        : primary === 'incognide' ? 'ui'
+        : String(primary);
+    const color = primary === 'python' ? 'text-green-400 border-green-500/40'
+        : primary === 'bash' ? 'text-yellow-400 border-yellow-500/40'
+        : primary === 'natural' ? 'text-purple-400 border-purple-500/40'
+        : primary === 'incognide' ? 'text-blue-400 border-blue-500/40'
+        : 'text-gray-400 border-gray-500/40';
+    return <span className={`text-[9px] px-1 rounded border ${color} font-mono flex-shrink-0`}>{label}</span>;
 };
 
 const JinxSelectorDropdown = ({
@@ -823,6 +965,7 @@ const JinxSelectorDropdown = ({
                                         >
                                             <Wrench size={12} className="text-gray-400" />
                                             <span className="truncate flex-1">{n}</span>
+                                            {engineBadge(j)}
                                         </button>
                                     );
                                 }

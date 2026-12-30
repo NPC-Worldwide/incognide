@@ -432,7 +432,7 @@ LIMIT 10
                     <h3 className="text-lg font-semibold mb-2">No SQL Models Yet</h3>
                     <p className="theme-text-muted text-sm max-w-md mx-auto mb-4">
                         Create SQL models with npcsql syntax to build knowledge analytics databases.
-                        Use jinja-style references to NPCs and Jinxes for AI-powered transformations.
+                        Use jinja-style references to Agents and Tools for AI-powered transformations.
                     </p>
                     <button
                         onClick={handleCreateModel}
@@ -1073,7 +1073,7 @@ const TeamManagement: React.FC<TeamManagementProps> = ({
     const teamSections: { id: TabId; label: string; icon: React.ReactNode }[] = [
         { id: 'context', label: 'Context', icon: <FileJson size={16} /> },
         { id: 'npcs', label: 'Agents', icon: <Users size={16} /> },
-        { id: 'jinxes', label: 'Jinxes', icon: <Zap size={16} /> },
+        { id: 'jinxes', label: 'Tools', icon: <Wrench size={16} /> },
         { id: 'knowledge', label: 'Knowledge', icon: <KgIcon size={16} /> },
     ];
 

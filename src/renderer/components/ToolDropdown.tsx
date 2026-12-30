@@ -10,6 +10,8 @@ interface ToolDropdownProps {
     onSelectTool?: (tool: any) => void;
     onToggleTool?: (tool: any, selected: boolean) => void;
     onClearTool?: () => void;
+    onSelectAll?: () => void;
+    onDeselectAll?: () => void;
     loading?: boolean;
     disabled?: boolean;
     className?: string;
@@ -23,6 +25,8 @@ export const ToolDropdown: React.FC<ToolDropdownProps> = ({
     onSelectTool,
     onToggleTool,
     onClearTool,
+    onSelectAll,
+    onDeselectAll,
     loading = false,
     disabled = false,
     className = ''
@@ -78,7 +82,7 @@ export const ToolDropdown: React.FC<ToolDropdownProps> = ({
         if (loading) return '...';
         if (mode === 'multi') {
             const count = selectedTools.length;
-            if (count === 0) return 'Tools';
+            if (count === 0) return 'No tools';
             if (tools.length > 0 && count === tools.length) return 'All tools';
             return `${count} tool${count === 1 ? '' : 's'}`;
         }
@@ -91,14 +95,37 @@ export const ToolDropdown: React.FC<ToolDropdownProps> = ({
             className="fixed z-[100] theme-bg-primary theme-border border rounded-lg shadow-2xl overflow-hidden"
             style={{ bottom: pos.bottom, left: pos.left, width: Math.max(pos.width, 280), transform: 'translateZ(0)' }}
         >
-            <div className="px-2 py-1.5 border-b theme-border flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-wide text-gray-500">Select a tool</span>
-                <button
-                    onClick={() => { onClearTool?.(); if (mode !== 'multi') setOpen(false); }}
-                    className="text-[10px] text-gray-500 hover:text-gray-300"
-                >
-                    {mode === 'multi' ? 'Reset' : 'Clear'}
-                </button>
+            <div className="px-2 py-1.5 border-b theme-border flex items-center justify-between gap-2">
+                <span className="text-[10px] uppercase tracking-wide text-gray-500">
+                    {mode === 'multi' ? 'Select tools' : 'Select a tool'}
+                </span>
+                <div className="flex items-center gap-2">
+                    {mode === 'multi' && onSelectAll && tools.length > 0 && selectedTools.length < tools.length && (
+                        <button
+                            type="button"
+                            onClick={onSelectAll}
+                            className="text-[10px] text-gray-500 hover:text-gray-300"
+                        >
+                            Select all
+                        </button>
+                    )}
+                    {mode === 'multi' && onDeselectAll && selectedTools.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={onDeselectAll}
+                            className="text-[10px] text-gray-500 hover:text-gray-300"
+                        >
+                            Deselect all
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => { onClearTool?.(); if (mode !== 'multi') setOpen(false); }}
+                        className="text-[10px] text-gray-500 hover:text-gray-300"
+                    >
+                        {mode === 'multi' ? 'Reset' : 'Clear'}
+                    </button>
+                </div>
             </div>
             <div className="px-2 py-1.5 border-b theme-border">
                 <input

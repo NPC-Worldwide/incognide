@@ -100,7 +100,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     {
         selector: '[data-tutorial="help-button"]',
         title: 'Help',
-        description: 'Built-in documentation and guides. Learn about keyboard shortcuts, features, jinx authoring, agent configuration, and more.',
+        description: 'Built-in documentation and guides. Learn about keyboard shortcuts, features, tool authoring, agent configuration, and more.',
         paths: ['no-ai', 'cloud-ai', 'local-ai'],
         position: 'right',
     },
@@ -120,15 +120,15 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     },
     {
         selector: '[data-tutorial="jinxes-section"]',
-        title: 'Jinxes & Skills',
-        description: 'Jinxes are the tools your NPCs can call — function calls, integrations, UI actions. Skills are higher-level capability packages. Browse, search, and inspect them here.',
+        title: 'Tools & Skills',
+        description: 'Tools are the actions your agents can call — function calls, integrations, UI actions. Skills are higher-level capability packages. Browse, search, and inspect them here.',
         paths: ['cloud-ai', 'local-ai'],
         position: 'left',
     },
     {
         selector: '[data-tutorial="team-management-button"]',
         title: 'Team Management',
-        description: 'Open the full team editor — configure agents, jinxes, skills, MCP servers, databases, and shared team context.',
+        description: 'Open the full team editor — configure agents, tools, skills, MCP servers, databases, and shared team context.',
         paths: ['cloud-ai', 'local-ai'],
         position: 'left',
     },

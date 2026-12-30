@@ -43,7 +43,7 @@ const knownProviderDefaults: Record<string, { api_url: string; api_key_var: stri
     xai: { api_url: 'https://api.x.ai/v1', api_key_var: 'XAI_API_KEY' },
     ollama: { api_url: 'http://localhost:11434', api_key_var: 'OLLAMA_API_KEY' },
     lmstudio: { api_url: 'http://localhost:1234/v1', api_key_var: 'LMSTUDIO_API_KEY' },
-    llamacpp: { api_url: 'http://localhost:8080/v1', api_key_var: 'LLAMACPP_API_KEY' },
+    llamacpp: { api_url: 'http://localhost:9931/v1', api_key_var: 'LLAMACPP_API_KEY' },
 };
 
 const loadKnownProviders = async (): Promise<KnownProvider[]> => {

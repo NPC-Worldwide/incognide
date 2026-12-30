@@ -1848,7 +1848,7 @@ function register(ctx) {
     }
 
     {
-      const data = await probe('http://127.0.0.1:8080/v1/models');
+      const data = await probe('http://127.0.0.1:9931/v1/models');
       const running = !!data;
       let modelNames = running ? (data.data || []).map(m => m.id).filter(Boolean) : [];
       const binaries = ['llama-server', 'llama-cli', 'koboldcpp'].filter(hasBinary);
@@ -1920,7 +1920,7 @@ function register(ctx) {
         return { success: false, error: 'oMLX is macOS only.' };
       }
       if (provider === 'llamacpp') {
-        return { success: false, error: 'llama.cpp requires a model path to start. Run `llama-server -m <model.gguf> --port 8080` in a terminal.' };
+        return { success: false, error: 'llama.cpp requires a model path to start. Run `llama-server -m <model.gguf> --port 9931` in a terminal.' };
       }
       return { success: false, error: `Unknown provider: ${provider}` };
     } catch (err) {
@@ -3886,7 +3886,7 @@ function register(ctx) {
   const LOCAL_PROVIDER_CONFIG = {
     ollama:   { port: 11434, tagsUrl: 'http://127.0.0.1:11434/api/tags',       modelsKey: 'models',  nameKey: 'name'  },
     lmstudio: { port: 1234,  tagsUrl: 'http://127.0.0.1:1234/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
-    llamacpp: { port: 8080,  tagsUrl: 'http://127.0.0.1:8080/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
+    llamacpp: { port: 9931,  tagsUrl: 'http://127.0.0.1:9931/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
     omlx:     { port: 8000,  tagsUrl: 'http://127.0.0.1:8000/v1/models',       modelsKey: 'data',    nameKey: 'id'    },
   };
 
@@ -4011,8 +4011,10 @@ function findLlamaCppBinaries() {
                         if (stats.isDirectory() && !entry.name.startsWith('.git') && entry.name !== 'node_modules') {
                             await scanDir(fullPath, depth + 1);
                         } else if (stats.isFile()) {
-                            const ext = path.extname(entry.name).toLowerCase();
-                            if ((ext === '.gguf' || ext === '.ggml') && stats.size > 50 * 1024 * 1024 && !seenPaths.has(fullPath)) {
+                            const lowerName = entry.name.toLowerCase();
+                            const ext = path.extname(lowerName);
+                            const isMmproj = lowerName.startsWith('mmproj') || lowerName.includes('-mmproj') || lowerName.includes('_mmproj');
+                            if ((ext === '.gguf' || ext === '.ggml') && !isMmproj && stats.size > 50 * 1024 * 1024 && !seenPaths.has(fullPath)) {
                                 seenPaths.add(fullPath);
                                 models.push({ name: entry.name, path: fullPath, size: stats.size, modified_at: stats.mtime.toISOString() });
                             }
@@ -4186,8 +4188,10 @@ function findLlamaCppBinaries() {
                                 await scanDirectory(fullPath, depth + 1);
                             }
                         } else if (stats.isFile()) {
-                            const ext = path.extname(entry.name).toLowerCase();
-                            if (ext === '.gguf' || ext === '.ggml' || ext === '.bin') {
+                            const lowerName = entry.name.toLowerCase();
+                            const ext = path.extname(lowerName);
+                            const isMmproj = lowerName.startsWith('mmproj') || lowerName.includes('-mmproj') || lowerName.includes('_mmproj');
+                            if ((ext === '.gguf' || ext === '.ggml' || ext === '.bin') && !isMmproj) {
 
                                 if (ext === '.bin' && entry.name.length < 10) continue;
 

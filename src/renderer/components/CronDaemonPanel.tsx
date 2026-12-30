@@ -101,7 +101,7 @@ const GenericJobForm: React.FC<JobFormProps & { npcList?: any[]; jinxList?: any[
           </datalist>
         </div>
         <div>
-          <label className="text-[10px] theme-text-secondary block">Jinx</label>
+          <label className="text-[10px] theme-text-secondary block">Tool</label>
           <input
             type="text"
             list="jinx-suggestions"

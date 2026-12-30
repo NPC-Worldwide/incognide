@@ -8,12 +8,12 @@ flask_sse
 redis
 pyyaml
 pillow
-# Pinned exactly: npcpy 2.1.30 -> litellm==1.111.0, which is the rust_bridge layout
+# Pinned exactly: npcpy 2.1.32 -> litellm==1.111.0, which is the rust_bridge layout
 # that pyinstaller_hooks/hook-litellm.py targets. A floating lower bound here lets CI
 # silently resolve a different npcpy/litellm pair than local dev, which is how the
 # frozen backend shipped broken (dev had npcpy 2.1.29 -> litellm 1.91.1 with no
 # rust_bridge/host/, CI resolved 2.1.30 -> litellm 1.111.0 which requires it).
-npcpy[system1]==2.1.30
+npcpy[system1]==2.1.32
 sentence_transformers
 scikit-learn
 anthropic

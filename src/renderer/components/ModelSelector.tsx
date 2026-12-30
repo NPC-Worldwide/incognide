@@ -82,7 +82,8 @@ const detectProviderConfig = async (key: string): Promise<{ baseUrl?: string; ap
 
 const normalizeModelNames = (list: any): string[] =>
     (Array.isArray(list) ? list : [])
-        .map((m: any) => (typeof m === 'string' ? m : (m?.name || m?.id || m?.filename || m?.value || m?.display_name)))
+        .map((m: any) => (typeof m === 'string' ? m : (m?.id || m?.value || m?.filename || m?.name || m?.display_name)))
+        .map((s: any) => (typeof s === 'string' ? s.split(' | ')[0].trim() : ''))
         .filter(Boolean);
 
 // Discover the real model list for a provider. Never invent a model name: an

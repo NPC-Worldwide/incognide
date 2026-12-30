@@ -16,23 +16,31 @@ inputs:
 - pane_type
 - content_id: ''
 - position: right
-- shell_type: ''
 - window_id
 steps:
 - name: ensure_file_exists
   engine: python
-  code: "import os\npane_type = str(context.get('pane_type', ''))\ncontent_id = str(context.get('content_id',\
-    \ '') or '')\nif pane_type in ('editor', 'notebook') and content_id:\n    path\
-    \ = os.path.abspath(os.path.expanduser(content_id))\n    os.makedirs(os.path.dirname(path),\
-    \ exist_ok=True)\n    if not os.path.exists(path):\n        with open(path, 'w',\
-    \ encoding='utf-8'):\n            pass\ncontext['output'] = ''\n"
+  code: |
+    import os
+    pane_type = {{ (pane_type | default('', true)) | tojson }}
+    file_path = {{ (content_id | default('', true)) | tojson }}
+    file_pane_types = {
+        'editor', 'markdown', 'code', 'pdf', 'csv', 'docx', 'pptx', 'xlsx',
+        'latex', 'notebook', 'image', 'video', 'audio', 'stl', 'zip', 'exp',
+    }
+    is_url = isinstance(file_path, str) and file_path.startswith(('http://', 'https://', 'file://', 'data:', 'about:'))
+    if file_path and pane_type in file_pane_types and not is_url:
+        expanded = os.path.expanduser(file_path)
+        dir_path = os.path.dirname(expanded) or '.'
+        os.makedirs(dir_path, exist_ok=True)
+        if not os.path.exists(expanded):
+            open(expanded, 'w').close()
+    {"ensured": file_path, "skipped": not (file_path and pane_type in file_pane_types and not is_url)}
 - name: open_pane
   engine: incognide
-  config:
-    action: open_pane
-    action_args:
-      type: '{{ pane_type }}'
-      path: '{{ content_id }}'
-      position: '{{ position }}'
-      shellType: '{{ shell_type }}'
-    window_id: '{{ window_id }}'
+  action: open_pane
+  args:
+    pane_type: '{{ pane_type }}'
+    content_id: "{{ content_id | default('', true) }}"
+    position: '{{ position | default("right", true) }}'
+  window_id: '{{ window_id }}'
