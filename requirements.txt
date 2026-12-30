@@ -13,7 +13,7 @@ pillow
 # silently resolve a different npcpy/litellm pair than local dev, which is how the
 # frozen backend shipped broken (dev had npcpy 2.1.29 -> litellm 1.91.1 with no
 # rust_bridge/host/, CI resolved 2.1.30 -> litellm 1.111.0 which requires it).
-npcpy[system1]==2.1.32
+npcpy[system1]==2.1.33
 sentence_transformers
 scikit-learn
 anthropic

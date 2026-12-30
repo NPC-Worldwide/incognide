@@ -314,6 +314,12 @@ export const ChatMessage = ({
                 </div>
             </div>
 
+            {showStreamingIndicators && message.progressStatus && (
+                <div className="mb-2 flex items-center gap-2 text-xs text-blue-300 animate-pulse">
+                    <Loader size={12} className="animate-spin" />
+                    <span>{message.progressStatus}</span>
+                </div>
+            )}
             <div className="relative message-content-area">
                 <div className={isLongMessage && !isExpanded ? 'max-h-24 overflow-hidden relative' : ''}>
                     <ChatMessageContent
