@@ -2654,6 +2654,7 @@ function register(ctx) {
     { provider: 'mistral', envVar: 'MISTRAL_API_KEY', baseUrl: 'https://api.mistral.ai/v1', displayName: 'Mistral AI' },
     { provider: 'moonshot', envVar: 'MOONSHOT_API_KEY', baseUrl: 'https://api.moonshot.cn/v1', displayName: 'Moonshot AI' },
     { provider: 'nebius', envVar: 'NEBIUS_API_KEY', baseUrl: 'https://api.studio.nebius.ai/v1', displayName: 'Nebius AI' },
+    { provider: 'nodecode', envVar: 'NODECODE_API_KEY', baseUrl: 'https://api.nodecode.ai/v1', displayName: 'Nodecode' },
     { provider: 'novita', envVar: 'NOVITA_API_KEY', baseUrl: 'https://api.novita.ai/v3/openai', displayName: 'Novita AI' },
     { provider: 'nvidia_nim', envVar: 'NVIDIA_NIM_API_KEY', baseUrl: 'https://integrate.api.nvidia.com/v1', displayName: 'NVIDIA NIM' },
     { provider: 'onomeo', envVar: 'ONOMEO_API_KEY', baseUrl: 'https://onomeo.com/v1', displayName: 'onomeo' },

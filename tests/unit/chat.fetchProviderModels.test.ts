@@ -54,6 +54,19 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
           return;
         }
 
+        if (req.url === '/nodecode/v1/models') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            object: 'list',
+            data: [
+              { id: 'nodecode-cyber-v1', object: 'model', name: 'Cyber v1 (security model)', kind: 'chat' },
+              { id: 'nodecode-decide-v1', object: 'model', name: 'Decide v1 (classifier model)', kind: 'chat' },
+              { id: 'nodecode-image-v1', object: 'model', name: 'Image v1 (image model)', kind: 'image' },
+            ],
+          }));
+          return;
+        }
+
         if (req.url === '/infer/v1/models') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
@@ -144,6 +157,19 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
       { id: 'z-ai/glm-5.4', name: 'z-ai/glm-5.4', provider: 'trustedrouter' },
     ]);
     expect(lastRequest?.headers?.['x-title']).toBe('Incognide');
+  });
+
+  it('keeps only the Nodecode chat model and names it by id', async () => {
+    const result = await fetchProviderModels({
+      provider: 'nodecode',
+      baseUrl: baseUrl.replace('/v1', '/nodecode/v1'),
+      apiKeyVar: '',
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.models).toEqual([
+      { id: 'nodecode-cyber-v1', name: 'nodecode-cyber-v1', provider: 'nodecode' },
+    ]);
   });
 
   it('leaves Infer image and video generation models out of the chat list', async () => {

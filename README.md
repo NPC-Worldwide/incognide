@@ -233,6 +233,13 @@ Get your own key from [Infer](https://infer.flow7.org/app#/keys) and save it as 
 
 </details>
 
+<details>
+<summary><b>Nodecode</b> &nbsp;·&nbsp; <code>NODECODE_API_KEY</code></summary>
+
+Get your own key from [Nodecode](https://nodecode.ai/account/keys) and save it as `NODECODE_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Nodecode and uses `https://api.nodecode.ai/v1` for its OpenAI-compatible API. Add the detected provider, then expand its card to load the chat model; `nodecode-cyber-v1`, an uncensored DeepSeek V4.1 Flash for coding and authorized security testing, is the default model. API usage is billed separately by Nodecode ([docs](https://nodecode.ai/docs/cyber)).
+
+</details>
+
 **Models.** The model dropdown is populated from `GET /v1/models` with your own key, so it reflects what your workspace can actually call. Each AI input filters that catalog by capability: text chat keeps only models advertising a text endpoint, attaching an image narrows the list to models that declare image input, and embeddings, image generation, video and rerank use their own dedicated filters. A model that does not declare a required capability is never offered, and a selection that stops being compatible is cleared rather than kept. If discovery fails, a small verified fallback list is shown and labelled as degraded.
 
 
