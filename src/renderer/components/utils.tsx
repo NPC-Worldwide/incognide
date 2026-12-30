@@ -1219,7 +1219,9 @@ export const usePaneAwareStreamListeners = (
 
                 if (parsed.type) {
                     const type = parsed.type;
-                    if (type === 'usage') {
+                    if (type === 'progress') {
+                        return { progress: parsed.message || 'Loading...' } as any;
+                    } else if (type === 'usage') {
                         usage = {
                             input_tokens: parsed.input_tokens || 0,
                             output_tokens: parsed.output_tokens || 0,
@@ -1402,6 +1404,11 @@ export const usePaneAwareStreamListeners = (
                     }
                 };
 
+                const applyProgress = (progressText: string) => {
+                    if (!progressText) return;
+                    currentMsg.progressStatus = progressText;
+                };
+
                 const applyUsage = (u: any) => {
                     if (!u) return;
                     let inBase = 0, outBase = 0, costBase = 0;
@@ -1441,6 +1448,7 @@ export const usePaneAwareStreamListeners = (
                                     const result = processEvent(parsed, currentMsg.role === 'decision');
                                     if (result.content) appendText(result.content);
                                     if (result.reasoningContent) appendReasoning(result.reasoningContent);
+                                    if (result.progress) applyProgress(result.progress);
                                     if (result.toolCalls) {
                                         appendToolCalls(result.toolCalls);
                                     }
