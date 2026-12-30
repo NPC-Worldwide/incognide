@@ -645,6 +645,28 @@ describe('ModelManager custom provider', () => {
     }));
   });
 
+  it('discovers models for a configured Nodecode provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'nodecode',
+      api_url: 'https://api.nodecode.ai/v1',
+      api_key_var: 'NODECODE_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'nodecode-cyber-v1', name: 'nodecode-cyber-v1', provider: 'nodecode' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Nodecode');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'nodecode',
+      baseUrl: 'https://api.nodecode.ai/v1',
+      apiKeyVar: 'NODECODE_API_KEY',
+    }));
+    expect(await screen.findByText('nodecode-cyber-v1')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);

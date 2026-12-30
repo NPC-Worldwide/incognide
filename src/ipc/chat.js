@@ -2456,6 +2456,7 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
   if (baseUrl) {
     try {
       const isTrustedRouter = normalizedProvider === 'trustedrouter';
+      const isNodecode = normalizedProvider === 'nodecode';
       const cleanUrl = String(baseUrl).replace(/\/+$/, '');
       const modelsUrl = cleanUrl.endsWith('/models') ? cleanUrl : `${cleanUrl}/models`;
       const apiKey = apiKeyVar ? (process.env[apiKeyVar] || '') : '';
@@ -2477,11 +2478,14 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
         // (relay.kind ending in _generation), which cannot answer chat.
         const chatList = normalizedProvider === 'infer'
           ? sourceList.filter((m) => !String(m?.relay?.kind || '').endsWith('_generation'))
-          : sourceList;
+          // Nodecode's /models also lists an image model and a classifier.
+          : isNodecode
+            ? sourceList.filter((m) => m?.kind === 'chat' && m.id !== 'nodecode-decide-v1')
+            : sourceList;
         const models = chatList.map((m) => ({
           id: m.id || m.name || m,
-          // Model Manager saves `name` as the model, and TrustedRouter's is a display label.
-          name: (isTrustedRouter && m.id) || m.name || m.id || m,
+          // Model Manager saves `name` as the model, and TrustedRouter's and Nodecode's are display labels.
+          name: ((isTrustedRouter || isNodecode) && m.id) || m.name || m.id || m,
           provider: normalizedProvider,
         }));
         return { models };
