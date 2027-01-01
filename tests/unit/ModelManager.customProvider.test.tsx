@@ -667,6 +667,28 @@ describe('ModelManager custom provider', () => {
     expect(await screen.findByText('nodecode-cyber-v1')).toBeInTheDocument();
   });
 
+  it('discovers models for a configured Voight provider', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{
+      name: 'voight',
+      api_url: 'https://gateway.voight.xyz/v1',
+      api_key_var: 'VOIGHT_API_KEY',
+    }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [
+      { id: 'qwen/qwen4-35b-a3b', name: 'qwen/qwen4-35b-a3b', provider: 'voight' },
+    ] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const label = await screen.findByText('Voight');
+    await user.click(label.closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'voight',
+      baseUrl: 'https://gateway.voight.xyz/v1',
+      apiKeyVar: 'VOIGHT_API_KEY',
+    }));
+    expect(await screen.findByText('qwen/qwen4-35b-a3b')).toBeInTheDocument();
+  });
+
   it('shows a custom provider added without an API key', async () => {
     const user = userEvent.setup();
     render(<ModelManager />);

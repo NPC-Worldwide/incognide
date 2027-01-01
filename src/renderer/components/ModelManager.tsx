@@ -45,6 +45,7 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     together: { name: 'Together', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://docs.together.ai/docs/models', defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
     trustedrouter: { name: 'TrustedRouter', color: 'text-cyan-300', bgColor: 'bg-cyan-700', docsUrl: 'https://trustedrouter.com/docs?utm_source=incognide', defaultModel: 'deepseek/deepseek-v4-flash' },
     uberllm: { name: 'MartLLM', color: 'text-indigo-300', bgColor: 'bg-indigo-700', docsUrl: 'https://martllm.com/docs/quickstart', defaultModel: 'deepseek/deepseek-v4-flash' },
+    voight: { name: 'Voight', color: 'text-neutral-200', bgColor: 'bg-neutral-700', docsUrl: 'https://docs.voight.xyz/gateway/quickstart', defaultModel: 'qwen/qwen4-35b-a3b' },
     worldrouter: { name: 'WorldRouter', color: 'text-amber-300', bgColor: 'bg-amber-600', docsUrl: 'https://worldrouter.ai/docs/quickstart', defaultModel: 'claude-sonnet-5-5' },
     xai: { name: 'xAI', color: 'text-gray-300', bgColor: 'bg-gray-600', docsUrl: 'https://docs.x.ai/', defaultModel: 'grok-3' },
 };

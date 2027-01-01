@@ -2457,6 +2457,7 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
     try {
       const isTrustedRouter = normalizedProvider === 'trustedrouter';
       const isNodecode = normalizedProvider === 'nodecode';
+      const isVoight = normalizedProvider === 'voight';
       const cleanUrl = String(baseUrl).replace(/\/+$/, '');
       const modelsUrl = cleanUrl.endsWith('/models') ? cleanUrl : `${cleanUrl}/models`;
       const apiKey = apiKeyVar ? (process.env[apiKeyVar] || '') : '';
@@ -2484,8 +2485,8 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
             : sourceList;
         const models = chatList.map((m) => ({
           id: m.id || m.name || m,
-          // Model Manager saves `name` as the model, and TrustedRouter's and Nodecode's are display labels.
-          name: ((isTrustedRouter || isNodecode) && m.id) || m.name || m.id || m,
+          // Model Manager saves `name` as the model, and TrustedRouter's, Nodecode's and Voight's are display labels.
+          name: ((isTrustedRouter || isNodecode || isVoight) && m.id) || m.name || m.id || m,
           provider: normalizedProvider,
         }));
         return { models };

@@ -67,6 +67,14 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
           return;
         }
 
+        if (req.url === '/voight/v1/models') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            data: [{ id: 'qwen/qwen4-35b-a3b', name: 'Qwen4 35B-A3B' }],
+          }));
+          return;
+        }
+
         if (req.url === '/infer/v1/models') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
@@ -169,6 +177,19 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
     expect(result.error).toBeUndefined();
     expect(result.models).toEqual([
       { id: 'nodecode-cyber-v1', name: 'nodecode-cyber-v1', provider: 'nodecode' },
+    ]);
+  });
+
+  it('names Voight models by id, not by their display label', async () => {
+    const result = await fetchProviderModels({
+      provider: 'voight',
+      baseUrl: baseUrl.replace('/v1', '/voight/v1'),
+      apiKeyVar: '',
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.models).toEqual([
+      { id: 'qwen/qwen4-35b-a3b', name: 'qwen/qwen4-35b-a3b', provider: 'voight' },
     ]);
   });
 
