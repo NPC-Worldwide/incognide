@@ -2681,6 +2681,7 @@ function register(ctx) {
     { provider: 'trustedrouter', envVar: 'TRUSTEDROUTER_API_KEY', baseUrl: 'https://api.trustedrouter.com/v1', displayName: 'TrustedRouter' },
     { provider: 'uberllm', envVar: 'UBERLLM_API_KEY', baseUrl: 'https://api.martllm.com/v1', displayName: 'MartLLM' },
     { provider: 'vertex_ai', envVar: 'VERTEX_AI_API_KEY', baseUrl: 'https://{region}-aiplatform.googleapis.com', displayName: 'Google Vertex AI' },
+    { provider: 'voight', envVar: 'VOIGHT_API_KEY', baseUrl: 'https://gateway.voight.xyz/v1', displayName: 'Voight' },
     { provider: 'watsonx', envVar: 'WATSONX_API_KEY', baseUrl: 'https://{region}.ml.cloud.ibm.com', displayName: 'IBM Watsonx' },
     { provider: 'worldrouter', envVar: 'WORLDROUTER_API_KEY', baseUrl: 'https://inference-api.worldrouter.ai/v1', displayName: 'WorldRouter' },
     { provider: 'xai', envVar: 'XAI_API_KEY', baseUrl: 'https://api.x.ai/v1', displayName: 'xAI' },
