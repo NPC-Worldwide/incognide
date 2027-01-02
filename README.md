@@ -234,6 +234,15 @@ Get your own key from [Infer](https://infer.flow7.org/app#/keys) and save it as 
 </details>
 
 <details>
+<summary><b>Infron</b> &nbsp;·&nbsp; <code>INFRON_API_KEY</code></summary>
+
+Save an [Infron inference key](https://infron.ai/dashboard/apiKeys) as `INFRON_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide, open Model Manager and add Infron to `models.yaml`. Keep the full model ID (for example, `openai/gpt-4o-mini`).
+
+Model Manager reads the public catalog at `https://llm.onerouter.pro/v1/models` without sending the key. The list does not verify account access. Chat requests use the key and may incur charges.
+
+</details>
+
+<details>
 <summary><b>Nodecode</b> &nbsp;·&nbsp; <code>NODECODE_API_KEY</code></summary>
 
 Get your own key from [Nodecode](https://nodecode.ai/account/keys) and save it as `NODECODE_API_KEY` in Global Settings or `~/.incogniderc`. Restart Incognide after changing environment variables. Model Manager detects Nodecode and uses `https://api.nodecode.ai/v1` for its OpenAI-compatible API. Add the detected provider, then expand its card to load the chat model; `nodecode-cyber-v1`, an uncensored DeepSeek V4.1 Flash for coding and authorized security testing, is the default model. API usage is billed separately by Nodecode ([docs](https://nodecode.ai/docs/cyber)).

@@ -13,7 +13,7 @@ const LOCAL_PROVIDERS: Record<string, any> = {
     ...(isMac ? { omlx: { name: 'OMLX', description: 'Apple Silicon optimized', defaultPort: 8000, docsUrl: 'https://github.com/jundot/omlx', color: 'text-pink-400', bgColor: 'bg-pink-600', local: true } } : {}),
 };
 
-export const API_PROVIDER_META: Record<string, { name: string; color: string; bgColor: string; docsUrl: string; defaultModel?: string }> = {
+export const API_PROVIDER_META: Record<string, { name: string; color: string; bgColor: string; docsUrl: string; defaultModel?: string; baseUrl?: string }> = {
     api_route: { name: 'API Route', color: 'text-teal-400', bgColor: 'bg-teal-600', docsUrl: 'https://api-route.com', defaultModel: 'gpt-6.1-sol' },
     aigrow: { name: 'AIGROW', color: 'text-violet-300', bgColor: 'bg-violet-600', docsUrl: 'https://aigrow.gg/ai-api/guide', defaultModel: 'claude-haiku-5.5' },
     anthropic: { name: 'Anthropic', color: 'text-amber-400', bgColor: 'bg-amber-600', docsUrl: 'https://docs.anthropic.com/en/docs/about-claude/models', defaultModel: 'claude-sonnet-4' },
@@ -29,6 +29,7 @@ export const API_PROVIDER_META: Record<string, { name: string; color: string; bg
     hopscotch: { name: 'Hopscotch', color: 'text-lime-300', bgColor: 'bg-lime-700', docsUrl: 'https://docs.hopscotchlabs.ai/integrations/overview', defaultModel: 'z-ai/glm-5.3' },
     impact_relay: { name: 'Impact Relay', color: 'text-rose-400', bgColor: 'bg-rose-600', docsUrl: 'https://impact-relay.com/docs', defaultModel: 'deepseek-v4.1-flash-free' },
     infer: { name: 'Infer', color: 'text-sky-300', bgColor: 'bg-sky-700', docsUrl: 'https://infer.flow7.org/docs', defaultModel: 'infer/gpt-6.2-sol:low-cost' },
+    infron: { name: 'Infron', color: 'text-blue-300', bgColor: 'bg-blue-700', docsUrl: 'https://infron.ai/docs/frameworks-and-integrations/openai-sdk', defaultModel: 'openai/gpt-4o-mini', baseUrl: 'https://llm.onerouter.pro/v1' },
     mistral: { name: 'Mistral', color: 'text-indigo-400', bgColor: 'bg-indigo-600', docsUrl: 'https://docs.mistral.ai/getting-started/models/models_overview/', defaultModel: 'mistral-large-latest' },
     moonshot: { name: 'Moonshot', color: 'text-pink-400', bgColor: 'bg-pink-600', docsUrl: 'https://platform.moonshot.cn/docs/intro', defaultModel: 'moonshot-v1-8k' },
     nodecode: { name: 'Nodecode', color: 'text-slate-300', bgColor: 'bg-slate-700', docsUrl: 'https://nodecode.ai/docs/cyber', defaultModel: 'nodecode-cyber-v1' },
@@ -295,7 +296,7 @@ const ModelManager = ({ onStartChat, onOpenModelsYaml }: { onStartChat?: (model:
             configured.push({
                 key,
                 name: local?.name || meta?.name || key.charAt(0).toUpperCase() + key.slice(1),
-                baseUrl: prov.api_url || local?.docsUrl || meta?.docsUrl || '',
+                baseUrl: prov.api_url || meta?.baseUrl || local?.docsUrl || meta?.docsUrl || '',
                 apiKeyVar: prov.api_key_var || `${key.toUpperCase()}_API_KEY`,
                 local: !!local,
                 color: local?.color || meta?.color || 'text-cyan-400',
