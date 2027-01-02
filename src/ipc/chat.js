@@ -2459,7 +2459,9 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
       const isNodecode = normalizedProvider === 'nodecode';
       const cleanUrl = String(baseUrl).replace(/\/+$/, '');
       const modelsUrl = cleanUrl.endsWith('/models') ? cleanUrl : `${cleanUrl}/models`;
-      const apiKey = apiKeyVar ? (process.env[apiKeyVar] || '') : '';
+      // The official Infron catalog is public. Keep custom endpoints on the usual path.
+      const isInfronCatalog = normalizedProvider === 'infron' && modelsUrl === 'https://llm.onerouter.pro/v1/models';
+      const apiKey = !isInfronCatalog && apiKeyVar ? (process.env[apiKeyVar] || '') : '';
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
       if (isTrustedRouter) headers['X-Title'] = 'Incognide';
@@ -2470,6 +2472,21 @@ async function fetchProviderModels({ provider, baseUrl, apiKeyVar }) {
       if (res.ok) {
         const data = await res.json();
         const allModels = data.data || data.models || [];
+        if (isInfronCatalog) {
+          const hasText = (items) => Array.isArray(items) && items.some((item) =>
+            typeof item === 'string' && item.toLowerCase() === 'text');
+          const ids = new Set();
+          for (const model of Array.isArray(allModels) ? allModels : []) {
+            if (model?.category_type !== 'LLM' || model.deprecated !== false || model.is_display_only !== false) continue;
+            if (!Array.isArray(model.supported_endpoint_types) || !model.supported_endpoint_types.includes('openai')) continue;
+            if (!hasText(model.input_modalities) || !hasText(model.output_modalities)) continue;
+            // Gemini image variants also advertise text in this catalog.
+            const id = typeof model.id === 'string' ? model.id.trim() : '';
+            if (id && !/^google\/gemini-.*-image(?:-|$)/i.test(id)) ids.add(id);
+          }
+          // Model Manager saves the name, so keep the full vendor/model ID.
+          return { models: Array.from(ids, (id) => ({ id, name: id, provider: normalizedProvider })) };
+        }
         // TrustedRouter's list also has embedding, image and audio models.
         const sourceList = isTrustedRouter
           ? allModels.filter((m) => m?.trustedrouter?.supports_chat === true)

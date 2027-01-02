@@ -645,6 +645,54 @@ describe('ModelManager custom provider', () => {
     }));
   });
 
+  it('detects an Infron key and saves model IDs with the API URL and key variable', async () => {
+    const settings = createRequire(import.meta.url)('../../src/ipc/settings.js');
+    const handlers: Record<string, () => Promise<any>> = {};
+    settings.register({
+      ipcMain: {
+        handle: (channel: string, fn: () => Promise<any>) => { handlers[channel] = fn; },
+        on: () => {}, removeHandler: () => {},
+      },
+      log: () => {},
+    });
+    const expected = {
+      provider: 'infron', envVar: 'INFRON_API_KEY',
+      baseUrl: 'https://llm.onerouter.pro/v1', displayName: 'Infron',
+    };
+    expect(await handlers['get-known-providers']()).toContainEqual(expected);
+    vi.stubEnv('INFRON_API_KEY', 'infron-test-key');
+    try {
+      expect(await handlers['detect-provider-keys']()).toContainEqual(expected);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    const api = window.api as any;
+    api.detectProviderKeys = vi.fn().mockResolvedValue([expected]);
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [{ id: 'openai/gpt-4o-mini' }] });
+    api.userModelsUpdate = vi.fn().mockResolvedValue({ success: true });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    const row = (await screen.findByText('Infron')).parentElement!.parentElement!;
+    await user.click(within(row).getByRole('button', { name: /Add to models\.yaml/i }));
+    await waitFor(() => expect(api.userModelsUpdate).toHaveBeenCalledWith({
+      providerName: 'infron', models: ['openai/gpt-4o-mini'],
+      options: { apiUrl: expected.baseUrl, apiKeyVar: expected.envVar },
+    }));
+  });
+
+  it('defaults to the Infron API for a saved provider without api_url', async () => {
+    const api = window.api as any;
+    api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{ name: 'infron' }] } });
+    api.getProviderModels = vi.fn().mockResolvedValue({ models: [] });
+    const user = userEvent.setup();
+    render(<ModelManager />);
+    await user.click((await screen.findByText('Infron')).closest('button')!);
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledWith({
+      provider: 'infron', baseUrl: 'https://llm.onerouter.pro/v1', apiKeyVar: 'INFRON_API_KEY',
+    }));
+  });
+
   it('discovers models for a configured Nodecode provider', async () => {
     const api = window.api as any;
     api.userModelsLoad = vi.fn().mockResolvedValue({ config: { providers: [{

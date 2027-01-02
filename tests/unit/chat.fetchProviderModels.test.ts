@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'http';
+import { createRequire } from 'module';
 import { fetchProviderModels } from '../../src/ipc/chat';
 
 describe('fetchProviderModels with local OpenAI-style mock server', () => {
@@ -157,6 +158,68 @@ describe('fetchProviderModels with local OpenAI-style mock server', () => {
       { id: 'z-ai/glm-5.4', name: 'z-ai/glm-5.4', provider: 'trustedrouter' },
     ]);
     expect(lastRequest?.headers?.['x-title']).toBe('Incognide');
+  });
+
+  it('discovers Infron chat IDs from the public catalog without sending a key', async () => {
+    const chat = {
+      id: 'openai/gpt-4o-mini', name: 'GPT-4o mini', category_type: 'LLM',
+      deprecated: false, is_display_only: false, supported_endpoint_types: ['openai'],
+      input_modalities: ['Text', 'image'], output_modalities: ['text'],
+    };
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [
+      chat, chat, null, { ...chat, id: '' },
+      { ...chat, id: 'display', is_display_only: true },
+      { ...chat, id: 'retired', deprecated: true },
+      { ...chat, id: 'embed', category_type: 'Embedding' },
+      { ...chat, id: 'no-input', input_modalities: [] },
+      { ...chat, id: 'image', output_modalities: ['image'] },
+      { ...chat, id: 'google/gemini-2.5-flash-image' },
+      { ...chat, id: 'other', supported_endpoint_types: ['responses'] },
+    ] }));
+    // chat.js imports node-fetch through CommonJS. Restore both cache entries
+    // before yielding to the event loop, and keep the mock local to this test.
+    const load = createRequire(import.meta.url);
+    const entry = load.resolve('../../src/ipc/chat.js');
+    const nodeFetch = load.cache[load.resolve('node-fetch')]!;
+    const original = nodeFetch.exports;
+    const cached = load.cache[entry];
+    const discover = (() => {
+      try {
+        nodeFetch.exports = request;
+        delete load.cache[entry];
+        return load(entry).fetchProviderModels;
+      } finally {
+        nodeFetch.exports = original;
+        if (cached) load.cache[entry] = cached;
+        else delete load.cache[entry];
+      }
+    })();
+    vi.stubEnv('INFRON_API_KEY', 'infron-test-key');
+    try {
+      const result = await discover({
+        provider: 'Infron', baseUrl: 'https://llm.onerouter.pro/v1/', apiKeyVar: 'INFRON_API_KEY',
+      });
+      expect(request).toHaveBeenCalledOnce();
+      const [url, init] = request.mock.calls[0];
+      expect(url).toBe('https://llm.onerouter.pro/v1/models');
+      expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      expect(result.models).toEqual([{ id: chat.id, name: chat.id, provider: 'infron' }]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('keeps a custom Infron proxy on the authenticated OpenAI-compatible path', async () => {
+    vi.stubEnv('TEST_PROXY_KEY', 'super-secret-key');
+    try {
+      const result = await fetchProviderModels({
+        provider: 'infron', baseUrl: baseUrl.replace('/v1', '/v1/authed'), apiKeyVar: 'TEST_PROXY_KEY',
+      });
+      expect(result.models.map((m) => m.id)).toEqual(['authed-model-1']);
+      expect(lastRequest?.headers?.authorization).toBe('Bearer super-secret-key');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('keeps only the Nodecode chat model and names it by id', async () => {
